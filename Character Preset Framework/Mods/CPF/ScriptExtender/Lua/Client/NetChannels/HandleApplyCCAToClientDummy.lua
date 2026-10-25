@@ -4,9 +4,14 @@
 local function refreshMirrorDummy()
     -- Doesn't seem to work in CC!
     VCTimer:OnTicks(10, function()
-        pcall(function()
-            CPFPrint(2, "Refreshing CC dummy")
-            Ext.UI.GetRoot():Child(1):Child(1):Child(24):Child(1).StartCharacterCreation:Execute()
+        CPFPrint(2, "Refreshing CC dummy")
+        Ext.UI.Defer(function()
+            local root = Ext.UI.GetRoot()
+            if not root then return end
+            local panel = root:Child(1):Child(1):Child(24):Child(1)
+            if panel and panel.StartCharacterCreation then
+                panel.StartCharacterCreation:Execute()
+            end
         end)
     end)
 end
