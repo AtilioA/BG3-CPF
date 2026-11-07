@@ -2,6 +2,10 @@ local rx = Ext.Require("Lib/reactivex/_init.lua")
 
 local STATUS_MESSAGE_TIMEOUT = 3000
 
+---@class CopySource
+---@field Name string Combo label and default preset name
+---@field Data PresetData? Nil for the controlled character, which is captured live
+
 local State = {
     ViewMode = rx.BehaviorSubject.Create("VIEW"),
     SelectedPreset = rx.BehaviorSubject.Create(nil),
@@ -9,6 +13,8 @@ local State = {
     StatusMessage = rx.BehaviorSubject.Create(""),
     CapturedData = rx.BehaviorSubject.Create(nil),
     TargetCharacterUUID = nil,
+    CopySources = rx.BehaviorSubject.Create({}),
+    SelectedCopySource = 1,
 
     -- Buffers
     NewPresetData = rx.BehaviorSubject.Create({
@@ -20,8 +26,6 @@ local State = {
 
     _statusSubscription = nil
 }
-
-local L = LocalizationManager
 
 function State:GetStatusMessageDuration(msg)
     local increase = #msg / 20 * 1000
@@ -78,6 +82,7 @@ function State:OnCharacterChanged(entity)
     VCTimer:OnTicks(15, function()
         self.TargetCharacterUUID = entity.Uuid.EntityUuid
 
+        self:ResetCopySources()
         self:UpdateCapturedData()
         self:UpdateFormDefaults()
         self:UpdatePresetCompatibility()
@@ -143,6 +148,45 @@ function State:UpdateCapturedData()
     end
 
     return data
+end
+
+--- Selects the controlled character, then adds the player's Dream Guardians when the server replies
+function State:ResetCopySources()
+    local character = _C()
+    local characterSource = { Name = "" }
+    if character and character.DisplayName then
+        characterSource.Name = Ext.Loca.GetTranslatedString(character.DisplayName.NameKey.Handle.Handle)
+    end
+
+    self.SelectedCopySource = 1
+    self.CopySources:OnNext({ characterSource })
+
+    NetChannels.RequestDreamGuardians:RequestToServer({}, function(response)
+        local sources = { characterSource }
+        for _, guardian in ipairs(response.Guardians) do
+            table.insert(sources, {
+                Name = Loca.Format(Loca.Keys.UI_SOURCE_DREAM_GUARDIAN, guardian.AvatarName, Loca.Get(Loca.Keys.VANILLA_DREAM_GUARDIAN)),
+                Data = guardian.Data
+            })
+        end
+        self.CopySources:OnNext(sources)
+    end)
+end
+
+---@param index integer
+function State:SelectCopySource(index)
+    self.SelectedCopySource = index
+
+    local source = self.CopySources:GetValue()[index]
+    if source.Data then
+        self.CapturedData:OnNext(source.Data)
+    else
+        self:UpdateCapturedData()
+    end
+
+    local presetData = self.NewPresetData:GetValue()
+    presetData.Name = source.Name
+    self.NewPresetData:OnNext(presetData)
 end
 
 function State:UpdateFormDefaults()
@@ -231,6 +275,7 @@ function State:CaptureCharacterData()
                     data.Name = Ext.Loca.GetTranslatedString(character.DisplayName.NameKey.Handle.Handle)
                 end
 
+                self:ResetCopySources()
                 captureData(character)
                 -- Trigger reactive update
                 self.NewPresetData:OnNext(data)
@@ -245,8 +290,9 @@ function State:CaptureCharacterData()
 end
 
 function State:SaveNewPreset()
-    -- Re-capture data on save to ensure it's up-to-date
-    local data = self:UpdateCapturedData()
+    local source = self.CopySources:GetValue()[self.SelectedCopySource]
+    -- Re-capture the character on save to ensure its data is up-to-date
+    local data = source.Data or self:UpdateCapturedData()
 
     if not data then
         self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_NO_DATA_TO_SAVE))
@@ -274,9 +320,9 @@ function State:SaveNewPreset()
         return
     end
 
-    -- Get target entity for portrait generation
+    -- Get target entity for portrait generation; a guardian preset must not get the character's portrait
     local targetEntity = nil
-    if self.TargetCharacterUUID then
+    if self.TargetCharacterUUID and not source.Data then
         targetEntity = Ext.Entity.Get(self.TargetCharacterUUID)
     end
 

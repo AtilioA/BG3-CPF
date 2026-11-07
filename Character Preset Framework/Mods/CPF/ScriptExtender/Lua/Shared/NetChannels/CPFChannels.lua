@@ -2,6 +2,7 @@
 ---@class CPFNetChannels
 ---@field RequestApplyPreset ExtenderNetChannel
 ---@field RequestUserInfo ExtenderNetChannel
+---@field RequestDreamGuardians ExtenderNetChannel
 ---@field IconUpdate ExtenderNetChannel
 NetChannels = {}
 
@@ -21,6 +22,10 @@ NetChannels.RequestApplyPreset = createChannel("RequestApplyPreset")
 ---RequestUserInfo channel for retrieving user information
 ---@class RequestUserInfoChannel : ExtenderNetChannel
 NetChannels.RequestUserInfo = createChannel("RequestUserInfo")
+
+---RequestDreamGuardians channel for reading a player's Dream Guardians on the server
+---@class RequestDreamGuardiansChannel : ExtenderNetChannel
+NetChannels.RequestDreamGuardians = createChannel("RequestDreamGuardians")
 
 ---ApplyCCAToClientDummy channel for applying CCA to client-side dummy
 ---@class ApplyCCAToClientDummyChannel : ExtenderNetChannel

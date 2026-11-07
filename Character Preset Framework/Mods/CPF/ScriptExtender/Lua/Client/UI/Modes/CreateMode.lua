@@ -6,10 +6,20 @@ local CreateMode = {}
 
 function CreateMode:Render(parent)
     -- Wrap entire content in a managed group
-    local group = RenderHelper.CreateManagedGroup(parent, "CreateModeContent", function(g)
+    RenderHelper.CreateManagedGroup(parent, "CreateModeContent", function(g)
         local createHeaderText = g:AddText(Loca.Get(Loca.Keys.UI_CREATE_HEADER))
         createHeaderText.TextWrapPos = 0
         g:AddSeparator()
+
+        RenderHelper.CreateReactiveGroup(g, "CopySourceCombo", State.CopySources,
+            function(comboGroup, sources)
+                CreateModeHelpers.RenderCopySourceCombo(comboGroup, sources)
+            end)
+
+        RenderHelper.CreateReactiveGroup(g, "CompatibilityLine", State.CapturedData,
+            function(group, capturedData)
+                CreateModeHelpers.RenderCompatibilityLine(group, capturedData)
+            end)
 
         -- Create reactive group for input fields that updates when NewPresetData changes
         RenderHelper.CreateReactiveGroup(g, "PresetInputFields", State.NewPresetData,
