@@ -1,7 +1,5 @@
 ---Server-side handler for RequestDreamGuardians
 
-local GUID_LENGTH = 36
-
 ---@class DreamGuardianData
 ---@field AvatarName string
 ---@field Data PresetData
@@ -48,7 +46,7 @@ end
 ---@param userId integer Packed network user id: (peerId << 16) | userIndex
 ---@return { Guardians: DreamGuardianData[] } response
 local function handleDreamGuardians(_, userId)
-    -- Osiris user id of this peer, per BG3SE Docs/API.md PeerToUserID
+    -- Osiris user id of this peer
     local osirisUserId = (userId & 0xffff0000) | 1
 
     local guardians = {}
@@ -56,8 +54,8 @@ local function handleDreamGuardians(_, userId)
         local avatar, guardian = row[1], row[2]
         if Osi.GetReservedUserID(avatar) == osirisUserId then
             -- Database values have a template prefix
-            local avatarEntity = Ext.Entity.Get(avatar:sub(-GUID_LENGTH))
-            local data = avatarEntity and extractGuardianData(guardian:sub(-GUID_LENGTH))
+            local avatarEntity = Ext.Entity.Get(VCFormat:Guid(avatar))
+            local data = avatarEntity and extractGuardianData(VCFormat:Guid(guardian))
             if data then
                 local displayName = avatarEntity.DisplayName
                 table.insert(guardians, {

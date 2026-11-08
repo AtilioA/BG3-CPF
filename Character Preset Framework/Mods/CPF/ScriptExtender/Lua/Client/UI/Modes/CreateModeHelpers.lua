@@ -56,6 +56,7 @@ function CreateModeHelpers.RenderCompatibilityLine(group, capturedData)
     end
     if #values > 0 then
         local line = group:AddText(Loca.Format(Loca.Keys.UI_COMPATIBLE_WITH, table.concat(values, ", ")))
+        line:SetColor("Text", UIColors.TEXT_MUTED)
         line.TextWrapPos = 0
     end
 end

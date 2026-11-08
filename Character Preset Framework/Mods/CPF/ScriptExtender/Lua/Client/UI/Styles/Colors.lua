@@ -10,5 +10,6 @@ UIColors.BUTTON_DISABLED = Color.NormalizedRGBA(117, 102, 74, 0.2)
 UIColors.BUTTON = Color.NormalizedRGBA(117, 102, 74, 0.5)
 UIColors.BUTTON_ACTIVE = Color.NormalizedRGBA(183, 122, 81, 0.7)
 UIColors.TEXT_DISABLED = Color.NormalizedRGBA(219, 201, 173, 0.18)
+UIColors.TEXT_MUTED = Color.NormalizedRGBA(219, 201, 173, 0.65)
 
 return UIColors
