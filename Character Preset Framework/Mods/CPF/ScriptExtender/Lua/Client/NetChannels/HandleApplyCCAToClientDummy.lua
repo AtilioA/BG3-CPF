@@ -8,10 +8,13 @@ local function refreshMirrorDummy()
         Ext.UI.Defer(function()
             local root = Ext.UI.GetRoot()
             if not root then return end
-            local panel = root:Child(1):Child(1):Child(24):Child(1)
-            if panel and panel.StartCharacterCreation then
-                panel.StartCharacterCreation:Execute()
+            local panel = root
+            for _, index in ipairs({ 1, 1, 24, 1 }) do
+                panel = panel:Child(index)
+                if not panel then return end
             end
+            local command = panel:GetProperty("StartCharacterCreation")
+            if command then command:Execute() end
         end)
     end)
 end
