@@ -1,19 +1,23 @@
 ---Client-side handler for applying preset data to client dummies
 
 -- Thanks rakor and Skiz for this!
+local REFRESH_DUMMY_TICKS = 10
+local PANEL_CHILD_PATH = { 1, 1, 24, 1 }
+
 local function refreshMirrorDummy()
     -- Doesn't seem to work in CC!
-    VCTimer:OnTicks(10, function()
+    VCTimer:OnTicks(REFRESH_DUMMY_TICKS, function()
         CPFPrint(2, "Refreshing CC dummy")
         Ext.UI.Defer(function()
             local root = Ext.UI.GetRoot()
             if not root then return end
             local panel = root
-            for _, index in ipairs({ 1, 1, 24, 1 }) do
-                panel = panel:Child(index)
-                if not panel then return end
+            for _, index in ipairs(PANEL_CHILD_PATH) do
+                local child = panel:Child(index)
+                if not child then return end
+                panel = child --[[@as NoesisFrameworkElement]]
             end
-            local command = panel:GetProperty("StartCharacterCreation")
+            local command = panel:GetProperty("StartCharacterCreation") --[[@as NoesisBaseCommand?]]
             if command then command:Execute() end
         end)
     end)
@@ -25,7 +29,7 @@ local function GetDummyEntities()
     local dummies = {}
 
     -- Get all CCChangeAppearanceDefinition entities
-    local ccChangeAppearanceEntities = Ext.Entity.GetAllEntitiesWithComponent('CCChangeAppearanceDefinition')
+    local ccChangeAppearanceEntities = Ext.Entity.GetAllEntitiesWithComponent("CCChangeAppearanceDefinition")
     if ccChangeAppearanceEntities then
         for _, entity in ipairs(ccChangeAppearanceEntities) do
             table.insert(dummies, entity)
@@ -33,12 +37,34 @@ local function GetDummyEntities()
     end
 
     -- Get ClientCCDummyDefinition entity (specifically index 2?)
-    local ccDummyEntities = Ext.Entity.GetAllEntitiesWithComponent('ClientCCDummyDefinition')
-    if ccDummyEntities and ccDummyEntities[2] then
-        table.insert(dummies, ccDummyEntities[2])
-    end
+    local ccDummyEntities = Ext.Entity.GetAllEntitiesWithComponent("ClientCCDummyDefinition")
+    if ccDummyEntities and ccDummyEntities[2] then table.insert(dummies, ccDummyEntities[2]) end
 
     return dummies
+end
+
+---@class DummyStatsSource
+---@field BodyShape integer?
+---@field BodyType integer?
+---@field Race string?
+---@field Subrace string?
+
+--- Build CCStats from a definition that carries race and body fields.
+---@param def DummyStatsSource|nil
+---@return CCStats|nil
+local function StatsFromDefinition(def)
+    if def == nil then return nil end
+    local bodyShape = def.BodyShape
+    local bodyType = def.BodyType
+    local race = def.Race
+    local subrace = def.Subrace
+    if bodyShape == nil or bodyType == nil or race == nil or subrace == nil then return nil end
+    return {
+        BodyShape = bodyShape,
+        BodyType = bodyType,
+        Race = race,
+        SubRace = subrace,
+    }
 end
 
 --- Extract CCStats-compatible stats from a dummy entity
@@ -46,42 +72,21 @@ end
 ---@return CCStats|nil
 local function ExtractDummyStats(entity)
     -- Try ClientCCDummyDefinition first
-    if entity.ClientCCDummyDefinition then
-        local def = entity.ClientCCDummyDefinition
-        if def.BodyShape ~= nil and def.BodyType ~= nil and def.Race and def.Subrace then
-            return {
-                BodyShape = def.BodyShape,
-                BodyType = def.BodyType,
-                Race = def.Race,
-                SubRace = def.Subrace
-            }
-        end
+    local dummyDef = entity.ClientCCDummyDefinition
+    if dummyDef ~= nil then
+        return StatsFromDefinition(dummyDef --[[@as DummyStatsSource]])
     end
 
     -- Try ClientCCChangeAppearanceDefinition
-    if entity.ClientCCChangeAppearanceDefinition and entity.ClientCCChangeAppearanceDefinition.Definition then
-        local def = entity.ClientCCChangeAppearanceDefinition.Definition
-        if def.BodyShape ~= nil and def.BodyType ~= nil and def.Race and def.Subrace then
-            return {
-                BodyShape = def.BodyShape,
-                BodyType = def.BodyType,
-                Race = def.Race,
-                SubRace = def.Subrace
-            }
-        end
+    local clientChangeDef = entity.ClientCCChangeAppearanceDefinition
+    if clientChangeDef ~= nil then
+        return StatsFromDefinition(clientChangeDef.Definition --[[@as DummyStatsSource]])
     end
 
     -- Try CCChangeAppearanceDefinition
-    if entity.CCChangeAppearanceDefinition and entity.CCChangeAppearanceDefinition.Definition then
-        local def = entity.CCChangeAppearanceDefinition.Definition
-        if def.BodyShape ~= nil and def.BodyType ~= nil and def.Race and def.Subrace then
-            return {
-                BodyShape = def.BodyShape,
-                BodyType = def.BodyType,
-                Race = def.Race,
-                SubRace = def.Subrace
-            }
-        end
+    local changeDef = entity.CCChangeAppearanceDefinition
+    if changeDef ~= nil then
+        return StatsFromDefinition(changeDef.Definition --[[@as DummyStatsSource]])
     end
 
     return nil
@@ -94,37 +99,37 @@ end
 ---@return integer failCount
 local function ApplyVisualsToDummy(entity, ccaTable)
     -- Define all possible paths to try for accessing the Visual component
+    ---@type { name: string, getter: fun(e: EntityHandle): CharacterCreationAppearance? }[]
     local pathsToTry = {
         {
             name = "CCChangeAppearanceDefinition.Appearance.Visual",
             getter = function(e)
-                return e.CCChangeAppearanceDefinition and
-                    e.CCChangeAppearanceDefinition.Appearance and
-                    e.CCChangeAppearanceDefinition.Appearance.Visual
-            end
+                return e.CCChangeAppearanceDefinition
+                    and e.CCChangeAppearanceDefinition.Appearance
+                    and e.CCChangeAppearanceDefinition.Appearance.Visual
+            end,
         },
         {
             name = "CCChangeAppearanceDefinition.Definition.Visual",
             getter = function(e)
-                return e.CCChangeAppearanceDefinition and
-                    e.CCChangeAppearanceDefinition.Definition and
-                    e.CCChangeAppearanceDefinition.Definition.Visual
-            end
+                return e.CCChangeAppearanceDefinition
+                    and e.CCChangeAppearanceDefinition.Definition
+                    and e.CCChangeAppearanceDefinition.Definition.Visual
+            end,
         },
         {
             name = "ClientCCChangeAppearanceDefinition.Definition.Visual",
             getter = function(e)
-                return e.ClientCCChangeAppearanceDefinition and
-                    e.ClientCCChangeAppearanceDefinition.Definition and
-                    e.ClientCCChangeAppearanceDefinition.Definition.Visual
-            end
+                return e.ClientCCChangeAppearanceDefinition
+                    and e.ClientCCChangeAppearanceDefinition.Definition
+                    and e.ClientCCChangeAppearanceDefinition.Definition.Visual
+            end,
         },
         {
             name = "ClientCCDummyDefinition.Visual",
             getter = function(e)
-                return e.ClientCCDummyDefinition and
-                    e.ClientCCDummyDefinition.Visual
-            end
+                return e.ClientCCDummyDefinition and e.ClientCCDummyDefinition.Visual
+            end,
         },
     }
 
@@ -137,40 +142,70 @@ local function ApplyVisualsToDummy(entity, ccaTable)
         local visual = path.getter(entity)
 
         if visual then
-            CPFPrint(2, "Found Visual at path: " .. path.name)
+            CPFPrint(2, "Found Visual at path: %s", path.name)
             pathsAttempted = pathsAttempted + 1
 
             -- Apply CCA table to this visual
-            local copy = Table.deepcopy(ccaTable)
+            local copy = Table.deepcopy(ccaTable) --[[@as table<string, any>]]
+            local target = visual --[[@as table<string, any>]]
             local successCount = 0
             local failCount = 0
 
             for k, v in pairs(copy) do
-                local success, err = pcall(function() visual[k] = v end)
+                -- pcall expects the native visual proxy to reject unknown or read-only fields.
+                local success, err = pcall(function()
+                    target[k] = v
+                end)
                 if success then
                     successCount = successCount + 1
                 else
                     failCount = failCount + 1
-                    CPFPrint(2, string.format("Failed to set property %s on %s: %s", k, path.name, tostring(err)))
+                    CPFPrint(2, "Failed to set property %s on %s: %s", k, path.name, err)
                 end
             end
 
             totalSuccessCount = totalSuccessCount + successCount
             totalFailCount = totalFailCount + failCount
 
-            CPFPrint(2, string.format("Path %s: %d succeeded, %d failed", path.name, successCount, failCount))
+            CPFPrint(2, "Path %s: %d succeeded, %d failed", path.name, successCount, failCount)
         end
     end
 
-    if pathsAttempted == 0 then
-        CPFPrint(2, "No valid Visual paths found on dummy entity")
-    end
+    if pathsAttempted == 0 then CPFPrint(2, "No valid Visual paths found on dummy entity") end
 
     return totalSuccessCount, totalFailCount
 end
 
+---@param presetStats CCStats
+---@param dummyStats CCStats
+local function LogCompatibilityWarnings(presetStats, dummyStats)
+    local warnings = PresetCompatibility.CheckStats(presetStats, dummyStats)
+    if #warnings == 0 then return end
+    CPFPrint(2, "Compatibility warnings for dummy entity:")
+    for _, warning in ipairs(warnings) do
+        CPFPrint(2, "  - %s", warning)
+    end
+end
+
+---@param entity EntityHandle
+---@param presetData PresetData
+---@return integer successCount
+---@return integer failCount
+local function ApplyPresetToDummy(entity, presetData)
+    local dummyStats = ExtractDummyStats(entity)
+    if presetData.CCStats and dummyStats and PresetCompatibility then
+        LogCompatibilityWarnings(presetData.CCStats, dummyStats)
+    end
+
+    return ApplyVisualsToDummy(entity, presetData.CCAppearance)
+end
+
+---@class ApplyCCAToClientDummyData
+---@field ApplyStats boolean?
+---@field PresetData PresetData?
+
 ---Handles ApplyCCAToClientDummy messages from server
----@param data table - Contains PresetData to apply
+---@param data ApplyCCAToClientDummyData - Contains PresetData to apply
 ---@param userId integer
 local function handleApplyCCAToClientDummy(data, userId)
     CPFPrint(2, "Received request to apply preset data to client dummy")
@@ -180,12 +215,11 @@ local function handleApplyCCAToClientDummy(data, userId)
         -- Reload visuals (photography race/body swap or photo mode). Thanks Focus for the tip!
         Ext.System.ClientVisual.ReloadAllVisuals = true
     end
-    if not data.PresetData then
+    local presetData = data.PresetData
+    if not presetData then
         CPFPrint(2, "No PresetData provided in request")
         return
     end
-
-    local presetData = data.PresetData
     if not presetData.CCAppearance then
         CPFPrint(2, "PresetData is missing CCAppearance")
         return
@@ -199,9 +233,7 @@ local function handleApplyCCAToClientDummy(data, userId)
     end
 
     -- Apply preset stats to dummies (photography race/body swap)
-    if data.ApplyStats then
-        CCStatsApplier.ApplyToDummies(dummyEntities, presetData.CCStats)
-    end
+    if data.ApplyStats then CCStatsApplier.ApplyToDummies(dummyEntities, presetData.CCStats) end
 
     local totalSuccessCount = 0
     local totalFailCount = 0
@@ -209,31 +241,11 @@ local function handleApplyCCAToClientDummy(data, userId)
 
     -- Process each dummy entity
     for _, entity in ipairs(dummyEntities) do
-        -- Extract stats from dummy for compatibility check
-        local dummyStats = ExtractDummyStats(entity)
-
-        -- Check compatibility if we have both preset and dummy stats
-        if presetData.CCStats and dummyStats and PresetCompatibility then
-            local warnings = PresetCompatibility.CheckStats(presetData.CCStats, dummyStats)
-
-            if #warnings > 0 then
-                CPFPrint(2, "Compatibility warnings for dummy entity:")
-                for _, warning in ipairs(warnings) do
-                    CPFPrint(2, "  - " .. warning)
-                end
-                -- CPFPrint(2, "Skipping visual application for this dummy due to incompatibility")
-                -- goto continue
-            end
-        end
-
-        -- Apply visuals to this dummy
-        local successCount, failCount = ApplyVisualsToDummy(entity, presetData.CCAppearance)
+        local successCount, failCount = ApplyPresetToDummy(entity, presetData)
         totalSuccessCount = totalSuccessCount + successCount
         totalFailCount = totalFailCount + failCount
 
-        if successCount > 0 or failCount > 0 then
-            entitiesProcessed = entitiesProcessed + 1
-        end
+        if successCount > 0 or failCount > 0 then entitiesProcessed = entitiesProcessed + 1 end
 
         ::continue::
     end
@@ -243,8 +255,13 @@ local function handleApplyCCAToClientDummy(data, userId)
         return
     end
 
-    CPFPrint(2, string.format("Applied preset data to %d dummy entities: %d total succeeded, %d total failed",
-        entitiesProcessed, totalSuccessCount, totalFailCount))
+    CPFPrint(
+        2,
+        "Applied preset data to %d dummy entities: %d total succeeded, %d total failed",
+        entitiesProcessed,
+        totalSuccessCount,
+        totalFailCount
+    )
     refreshMirrorDummy()
 end
 

@@ -13,35 +13,30 @@ PresetRegistry._records = {}
 ---@return boolean success Whether the registration was successful
 ---@return string? errorMessage Error message if registration failed
 function PresetRegistry.Register(preset)
-    if not preset then
-        return false, "Preset is nil"
-    end
+    if not preset then return false, "Preset is nil" end
 
     -- Validate the preset before registering
     local valid, err = Preset.Validate(preset)
-    if not valid then
-        return false, "Invalid preset: " .. tostring(err)
-    end
+    if not valid then return false, "Invalid preset: " .. tostring(err) end
 
     -- Check if preset already exists
     if PresetRegistry._records[preset._id] then
-        CPFWarn(1, string.format("Preset with ID '%s' already registered. Overwriting.", preset._id))
+        CPFWarn(1, "Preset with ID '%s' already registered. Overwriting.", preset._id)
     end
 
     -- Create wrapper record
     ---@type PresetRecord
     local record = {
         preset = preset,
-        indexData = nil
+        indexData = nil,
     }
 
-    if PresetIndex then
-        record.indexData = PresetIndex.GetEntry(preset._id)
-    end
+    -- bg3-lint: allow BG3-REDUNDANT-GUARD -- Partial-load tests register presets without loading PresetIndex.
+    if PresetIndex then record.indexData = PresetIndex.GetEntry(preset._id) end
 
     PresetRegistry._records[preset._id] = record
 
-    CPFPrint(2, string.format("Registered preset: '%s' by %s (ID: %s)", preset.Name, preset.Author, preset._id))
+    CPFPrint(2, "Registered preset: '%s' by %s (ID: %s)", preset.Name, preset.Author, preset._id)
     return true, nil
 end
 
@@ -50,15 +45,11 @@ end
 ---@return boolean success Whether the unregistration was successful
 ---@return string? errorMessage Error message if unregistration failed
 function PresetRegistry.Unregister(id)
-    if not id then
-        return false, "Preset ID is nil"
-    end
+    if not id then return false, "Preset ID is nil" end
 
-    if not PresetRegistry._records[id] then
-        return false, "Preset with ID '" .. id .. "' not found"
-    end
+    if not PresetRegistry._records[id] then return false, "Preset with ID '" .. id .. "' not found" end
 
-    CPFPrint(2, string.format("Unregistered preset: '%s' (ID: %s)", PresetRegistry._records[id].preset.Name, id))
+    CPFPrint(2, "Unregistered preset: '%s' (ID: %s)", PresetRegistry._records[id].preset.Name, id)
     PresetRegistry._records[id] = nil
     return true, nil
 end
@@ -114,13 +105,10 @@ end
 ---@return boolean success Whether the update was successful
 function PresetRegistry.UpdateIndexData(id)
     local record = PresetRegistry._records[id]
-    if not record then
-        return false
-    end
+    if not record then return false end
 
-    if not PresetIndex then
-        return false
-    end
+    -- bg3-lint: allow BG3-REDUNDANT-GUARD -- Partial-load tests update index data without loading PresetIndex.
+    if not PresetIndex then return false end
 
     local indexEntry = PresetIndex.GetEntry(id)
     if indexEntry then
@@ -136,39 +124,37 @@ end
 ---@field BodyType? integer
 ---@field BodyShape? integer
 
+---@param preset Preset
+---@param stats CCStats
+---@param filters PresetFilter
+---@return boolean
+local function presetMatchesFilters(preset, stats, filters)
+    if not preset or not preset.Data or not preset.Data.CCStats then
+        -- If preset data is missing/invalid, it doesn't match specific filters
+        return false
+    end
+
+    if filters.Race and stats.Race ~= filters.Race then return false end
+    if filters.BodyType and stats.BodyType ~= filters.BodyType then return false end
+    if filters.BodyShape and stats.BodyShape ~= filters.BodyShape then return false end
+    return true
+end
+
 --- Gets presets that match the specified filters
 ---@param filters? PresetFilter Table of filters (Race, BodyType, BodyShape)
 ---@return PresetRecord[] records Array of matching preset records
 function PresetRegistry.GetFiltered(filters)
-    if not filters then
-        return PresetRegistry.GetAllAsArray()
-    end
+    if not filters then return PresetRegistry.GetAllAsArray() end
 
     local records = {}
     for _, record in pairs(PresetRegistry._records) do
         local preset = record.preset
-        local matches = true
-
-        if preset and preset.Data and preset.Data.CCStats then
-            local stats = preset.Data.CCStats
-
-            if filters.Race and stats.Race ~= filters.Race then
-                matches = false
-            end
-
-            if matches and filters.BodyType and stats.BodyType ~= filters.BodyType then
-                matches = false
-            end
-
-            if matches and filters.BodyShape and stats.BodyShape ~= filters.BodyShape then
-                matches = false
-            end
-        else
-            -- If preset data is missing/invalid, it doesn't match specific filters
-            matches = false
-        end
-
-        if matches then
+        if
+            preset
+            and preset.Data
+            and preset.Data.CCStats
+            and presetMatchesFilters(preset, preset.Data.CCStats, filters)
+        then
             table.insert(records, record)
         end
     end

@@ -10,30 +10,27 @@ function RequireFiles(path, files)
 end
 
 local function updateLoca()
+    local replacements = {
+        ["&lt;"] = "<",
+        ["&gt;"] = ">",
+    }
     for _, file in ipairs({ "CPF_English.loca" }) do
         local fileName = string.format("Localization/English/%s.xml", file)
         local contents = Ext.IO.LoadFile(fileName, "data")
 
-        if not contents then
-            return
-        end
+        if not contents then return end
 
         for line in string.gmatch(contents, "([^\r\n]+)\r*\n") do
             local handle, value = string.match(line, '<content contentuid="(%w+)".->(.+)</content>')
-            if handle ~= nil and value ~= nil then
-                value = value:gsub("&[lg]t;", {
-                    ['&lt;'] = "<",
-                    ['&gt;'] = ">"
-                })
-                Ext.Loca.UpdateTranslatedString(handle, value)
+            if type(handle) == "string" and type(value) == "string" then
+                local replaced = string.gsub(value, "&[lg]t;", replacements)
+                Ext.Loca.UpdateTranslatedString(handle, replaced)
             end
         end
     end
 end
 
-if Ext.Debug.IsDeveloperMode() then
-    updateLoca()
-end
+if Ext.Debug.IsDeveloperMode() then updateLoca() end
 
 RequireFiles("Shared/", {
     "NetChannels/_Init",

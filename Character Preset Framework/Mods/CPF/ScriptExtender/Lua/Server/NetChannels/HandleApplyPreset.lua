@@ -6,12 +6,12 @@
 ---@return table response
 local function handleApplyPreset(data, userId)
     CPFPrint(1, "Received ApplyPreset request from client")
-    CPFDumpCCA(2, data)
+    CPFDumpCCA(2, data --[[@as CharacterCreationAppearanceComponent]])
 
     local response = {
         Status = "success",
         AppliedAttributes = {},
-        Warnings = {}
+        Warnings = {},
     }
 
     -- Validate input

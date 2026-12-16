@@ -1,5 +1,14 @@
 Color = {}
 
+local RGB_MAX = 255
+local HEX_BASE = 16
+local HEX_RED_START = 1
+local HEX_RED_END = 2
+local HEX_GREEN_START = 3
+local HEX_GREEN_END = 4
+local HEX_BLUE_START = 5
+local HEX_BLUE_END = 6
+
 --- Create a table for the RGBA values from a hex color
 ---@param hex_color string The hex color to convert to RGBA
 ---@return table<number>
@@ -8,9 +17,9 @@ function Color.HEXToRGBA(hex_color)
     hex_color = hex_color:gsub("#", "")
 
     -- Convert the hex color to decimal
-    local r = tonumber(hex_color:sub(1, 2), 16) / 255
-    local g = tonumber(hex_color:sub(3, 4), 16) / 255
-    local b = tonumber(hex_color:sub(5, 6), 16) / 255
+    local r = tonumber(hex_color:sub(HEX_RED_START, HEX_RED_END), HEX_BASE) / RGB_MAX
+    local g = tonumber(hex_color:sub(HEX_GREEN_START, HEX_GREEN_END), HEX_BASE) / RGB_MAX
+    local b = tonumber(hex_color:sub(HEX_BLUE_START, HEX_BLUE_END), HEX_BASE) / RGB_MAX
     local a = 1.0
 
     -- Return the RGBA values as a table
@@ -37,7 +46,7 @@ end
 ---@return table<number>
 function Color.NormalizedRGBA(r, g, b, a)
     if r > 1 or g > 1 or b > 1 then
-        return { r / 255, g / 255, b / 255, a }
+        return { r / RGB_MAX, g / RGB_MAX, b / RGB_MAX, a }
     else
         return Color.RGBA(r, g, b, a)
     end
@@ -52,9 +61,9 @@ function Color.NormalizedHexToRGBA(hex_color, a)
     hex_color = hex_color:gsub("#", "")
 
     -- Convert the hex color to decimal
-    local r = tonumber(hex_color:sub(1, 2), 16) / 255
-    local g = tonumber(hex_color:sub(3, 4), 16) / 255
-    local b = tonumber(hex_color:sub(5, 6), 16) / 255
+    local r = tonumber(hex_color:sub(HEX_RED_START, HEX_RED_END), HEX_BASE) / RGB_MAX
+    local g = tonumber(hex_color:sub(HEX_GREEN_START, HEX_GREEN_END), HEX_BASE) / RGB_MAX
+    local b = tonumber(hex_color:sub(HEX_BLUE_START, HEX_BLUE_END), HEX_BASE) / RGB_MAX
 
     -- Return the RGBA values as a table
     return { r, g, b, a or 1.0 }

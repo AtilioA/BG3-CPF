@@ -1,7 +1,16 @@
+---@type State
 local State = Ext.Require("Client/UI/State.lua")
 
+---@class CreateModeHelpers
 local CreateModeHelpers = {}
 
+local PREVIEW_HEIGHT = 500
+
+---@param group ExtuiGroup
+---@param labelKey string
+---@param fieldName "Name"|"Author"|"Version"
+---@param presetData NewPresetForm
+---@return ExtuiInputText
 function CreateModeHelpers.CreateInputField(group, labelKey, fieldName, presetData)
     local labelText = group:AddText(Loca.Get(labelKey))
     labelText.TextWrapPos = 0
@@ -9,9 +18,15 @@ function CreateModeHelpers.CreateInputField(group, labelKey, fieldName, presetDa
     input.SameLine = true
     input.Text = presetData[fieldName]
 
-    local data = State.NewPresetData:GetValue()
+    local data = State.NewPresetData:GetValue() --[[@as NewPresetForm]]
     input.OnChange = function()
-        data[fieldName] = input.Text
+        if fieldName == "Name" then
+            data.Name = input.Text
+        elseif fieldName == "Author" then
+            data.Author = input.Text
+        else
+            data.Version = input.Text
+        end
     end
 
     input.OnDeactivate = function()
@@ -27,6 +42,7 @@ function CreateModeHelpers.RenderCopySourceCombo(group, sources)
     local labelText = group:AddText(Loca.Get(Loca.Keys.UI_LABEL_COPY_FROM))
     labelText.TextWrapPos = 0
 
+    ---@type string[]
     local options = {}
     for i, source in ipairs(sources) do
         options[i] = source.Name
@@ -47,9 +63,14 @@ function CreateModeHelpers.RenderCompatibilityLine(group, capturedData)
     local stats = capturedData and capturedData.CCStats
     if not stats then return end
 
+    ---@type string[]
     local values = {}
-    for _, field in ipairs({ { key = "Race", type = "Race" }, { key = "SubRace", type = "Subrace" },
-        { key = "BodyType", type = "BodyType" }, { key = "BodyShape", type = "BodyShape" } }) do
+    for _, field in ipairs({
+        { key = "Race", type = "Race" },
+        { key = "SubRace", type = "Subrace" },
+        { key = "BodyType", type = "BodyType" },
+        { key = "BodyShape", type = "BodyShape" },
+    }) do
         if stats[field.key] ~= nil then
             values[#values + 1] = ValueSerializer.Serialize(stats[field.key], field.type)
         end
@@ -61,12 +82,17 @@ function CreateModeHelpers.RenderCompatibilityLine(group, capturedData)
     end
 end
 
+---@param inputGroup ExtuiGroup
+---@param presetData NewPresetForm
 function CreateModeHelpers.RenderInputFields(inputGroup, presetData)
     CreateModeHelpers.CreateInputField(inputGroup, Loca.Keys.UI_LABEL_NAME, "Name", presetData)
     CreateModeHelpers.CreateInputField(inputGroup, Loca.Keys.UI_LABEL_AUTHOR, "Author", presetData)
     CreateModeHelpers.CreateInputField(inputGroup, Loca.Keys.UI_LABEL_VERSION, "Version", presetData)
 end
 
+---@param group ExtuiGroup
+---@return ExtuiButton btnSave
+---@return ExtuiButton btnCancel
 function CreateModeHelpers.RenderActionButtons(group)
     local btnSave = group:AddButton(Loca.Get(Loca.Keys.UI_BUTTON_SAVE))
     btnSave:SetColor("Button", UIColors.COLOR_GREEN)
@@ -84,9 +110,11 @@ function CreateModeHelpers.RenderActionButtons(group)
     return btnSave, btnCancel
 end
 
+---@param previewGroup ExtuiGroup
+---@param capturedData PresetData|nil
 function CreateModeHelpers.RenderCapturedDataPreview(previewGroup, capturedData)
     local previewChild = previewGroup:AddChildWindow("CreatePreview")
-    previewChild.Size = { 0, 500 }
+    previewChild.Size = { 0, PREVIEW_HEIGHT }
 
     if capturedData then
         -- Show captured data

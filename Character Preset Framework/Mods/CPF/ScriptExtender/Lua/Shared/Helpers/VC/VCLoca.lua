@@ -3,6 +3,7 @@ VCLoca = {}
 ---@param object GUIDSTRING
 ---@return string|nil
 function VCLoca:GetTranslatedStringFromTemplateUUID(object)
+    ---@type any
     local template = Ext.Template.GetTemplate(object)
     if template and template.DisplayName and template.DisplayName.Handle then
         return Ext.Loca.GetTranslatedString(template.DisplayName.Handle.Handle)
@@ -13,21 +14,28 @@ end
 ---@param object any
 ---@return string|nil
 function VCLoca:GetDisplayName(object)
+    ---@type string|nil
     local name
 
-    local entity = object
-    if type(object) == 'string' then
-        entity = VCHelpers.Object:GetEntity(object)
+    ---@type EntityHandle|nil
+    local entity = nil
+    if type(object) == "string" then
+        entity = Ext.Entity.Get(object)
+    else
+        entity = object
     end
 
     if entity ~= nil then
         if entity.DisplayName ~= nil then
             name = Ext.Loca.GetTranslatedString(entity.DisplayName.NameKey.Handle.Handle)
             if name == nil then
-                name = entity.DisplayName.Name
+                ---@type any
+                local displayNameValue = entity.DisplayName.Name
+                name = displayNameValue
                 if (name == "" or name == nil) and self.IsServer then
-                    name = Ext.Loca.GetTranslatedString(Ext.Template.GetTemplate(entity.OriginalTemplate
-                        .OriginalTemplate).DisplayName.Handle.Handle)
+                    ---@type any
+                    local template = Ext.Template.GetTemplate(entity.OriginalTemplate.OriginalTemplate)
+                    name = Ext.Loca.GetTranslatedString(template.DisplayName.Handle.Handle)
                 end
             end
         end
@@ -38,13 +46,19 @@ end
 ---@param object any
 ---@return string|nil
 function VCLoca:GetTitleNameHandle(object)
+    ---@type string|nil
     local name
-    local entity = VCHelpers.Object:GetEntity(object)
+    ---@type EntityHandle|nil
+    local entity = Ext.Entity.Get(object)
     if entity ~= nil then
         if entity.DisplayName ~= nil then
             name = entity.DisplayName.UnknownKey.Handle.Handle
             if (name == "" or name == nil or name:find("^ResStr_")) and self.IsServer then
-                name = Ext.Template.GetTemplate(entity.OriginalTemplate.OriginalTemplate).Title.Handle.Handle
+                ---@type any
+                local template = Ext.Template.GetTemplate(entity.OriginalTemplate.OriginalTemplate)
+                ---@type any
+                local titleHandle = template.Title.Handle.Handle
+                name = titleHandle
             end
         end
     end
@@ -55,6 +69,7 @@ end
 --- Update a localized message with dynamic content
 ---@param handle string The handle of the localized message to update
 ---@param dynamicContent string The dynamic content to replace the placeholder with
+---@return string
 function VCLoca:UpdateLocalizedMessage(handle, dynamicContent)
     -- Retrieve the current translated string for the given handle
     local currentMessage = Ext.Loca.GetTranslatedString(handle)

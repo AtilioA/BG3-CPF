@@ -29,7 +29,7 @@ local function handleIconUpdate(data, userId)
     end
 
     setIcon(entity, data.Icon)
-    CPFPrint(1, "HandleIconUpdate: Updated portrait for " .. tostring(data.Target))
+    CPFPrint(1, "HandleIconUpdate: Updated portrait for %s", tostring(data.Target))
 end
 
 NetChannels.IconUpdate:SetHandler(handleIconUpdate)

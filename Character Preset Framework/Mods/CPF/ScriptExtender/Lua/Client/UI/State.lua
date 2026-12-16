@@ -1,12 +1,36 @@
+---@type RX
 local rx = Ext.Require("Lib/reactivex/_init.lua")
 
 local STATUS_MESSAGE_TIMEOUT = 3000
+local MILLISECONDS_PER_SECOND = 1000
+local STATUS_CHARS_PER_SECOND = 20
+local CHARACTER_CHANGE_DELAY_TICKS = 15
 local VIEW_MODE = "VIEW"
+local CREATE_MODE = "CREATE"
+local IMPORT_MODE = "IMPORT"
+
+---@class NewPresetForm
+---@field Name string
+---@field Author string
+---@field Version string
 
 ---@class CopySource
 ---@field Name string Combo label and default preset name
 ---@field Data PresetData? Nil for the controlled character, which is captured live
 
+---@class State
+---@field ViewMode BehaviorSubject
+---@field SelectedPreset BehaviorSubject
+---@field Presets BehaviorSubject
+---@field StatusMessage BehaviorSubject
+---@field CapturedData BehaviorSubject
+---@field TargetCharacterUUID string|nil
+---@field CopySources BehaviorSubject
+---@field SelectedCopySource integer
+---@field NewPresetData BehaviorSubject
+---@field ImportBuffer BehaviorSubject
+---@field _statusSubscription any
+---@field _statusTimerHandle any
 local State = {
     ViewMode = rx.BehaviorSubject.Create(VIEW_MODE),
     SelectedPreset = rx.BehaviorSubject.Create(nil),
@@ -21,19 +45,22 @@ local State = {
     NewPresetData = rx.BehaviorSubject.Create({
         Name = "",
         Author = "",
-        Version = "1.0"
+        Version = "1.0",
     }),
     ImportBuffer = rx.BehaviorSubject.Create(""),
 
-    _statusSubscription = nil
+    _statusSubscription = nil,
 }
 
+---@param msg string
+---@return number
 function State:GetStatusMessageDuration(msg)
-    local increase = #msg / 20 * 1000
+    local increase = #msg / STATUS_CHARS_PER_SECOND * MILLISECONDS_PER_SECOND
     return STATUS_MESSAGE_TIMEOUT + increase
 end
 
 -- Helper to set status
+---@param msg string
 function State:SetStatus(msg)
     self.StatusMessage:OnNext(msg)
 
@@ -47,40 +74,29 @@ function State:SetStatus(msg)
         -- Clear after STATUS_MESSAGE_TIMEOUT using Ext.Timer
         self._statusTimerHandle = Ext.Timer.WaitFor(self:GetStatusMessageDuration(msg), function()
             self._statusTimerHandle = nil
-            if self.StatusMessage:GetValue() == msg then
-                self.StatusMessage:OnNext("")
-            end
+            if self.StatusMessage:GetValue() == msg then self.StatusMessage:OnNext("") end
         end)
     end
 end
 
 -- REFACTOR: make this less brittle for changes to modes
+---@param mode string
 function State:SetMode(mode)
     -- NOTE: there's a small bug causing view mode being set twice and cascading repeated logic
     -- Validate mode
-    if not (mode == VIEW_MODE or mode == "CREATE" or mode == "IMPORT") then
-        return
-    end
+    if not (mode == VIEW_MODE or mode == CREATE_MODE or mode == IMPORT_MODE) then return end
 
-    if self.ViewMode:GetValue() == mode then
-        return
-    end
+    if self.ViewMode:GetValue() == mode then return end
 
     self.ViewMode:OnNext(mode)
-
-    -- REVIEW: reset buffers when switching modes?
-    if mode == "CREATE" then
-        -- self.NewPresetData:OnNext({ Name = "", Author = "", Version = "1.0" })
-    elseif mode == "IMPORT" then
-        -- self.ImportBuffer:OnNext("")
-    end
+    -- Mode switch currently resets no buffers.
 end
 
 function State:OnCharacterChanged(entity)
     if not entity or not entity.Uuid then return end
 
     -- Avoid issues when switching characters back and forth
-    VCTimer:OnTicks(15, function()
+    VCTimer:OnTicks(CHARACTER_CHANGE_DELAY_TICKS, function()
         self.TargetCharacterUUID = entity.Uuid.EntityUuid
 
         self:ResetCopySources()
@@ -93,34 +109,28 @@ end
 
 function State:RefreshPresets()
     -- Get presets from registry
-    if PresetRegistry then
-        local recordsArray = PresetRegistry.GetAllAsArray()
+    local recordsArray = PresetRegistry.GetAllAsArray()
 
-        -- Pass all records to the UI (including archived ones)
-        -- WindowHelpers will handle filtering them into categories
-        self.Presets:OnNext(recordsArray)
+    -- Pass all records to the UI (including archived ones)
+    -- WindowHelpers will handle filtering them into categories
+    self.Presets:OnNext(recordsArray)
 
-        -- Count only visible presets for status message
-        local visibleCount = 0
-        for _, record in ipairs(recordsArray) do
-            if not (record.indexData and record.indexData.hidden) then
-                visibleCount = visibleCount + 1
-            end
-        end
-
-        self:SetStatus(Loca.FormatPlural(Loca.Keys.STATUS_FOUND_PRESETS_SINGULAR, Loca.Keys.STATUS_FOUND_PRESETS_PLURAL,
-            visibleCount))
-        CPFPrint(1, string.format("Refreshed UI with %d preset(s)", visibleCount))
-
-        -- Also update compatibility when refreshing presets
-        self:UpdatePresetCompatibility()
-    else
-        CPFWarn(0, "PresetRegistry not available")
-        self.Presets:OnNext({})
-        self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_REGISTRY_NOT_AVAILABLE))
+    -- Count only visible presets for status message
+    local visibleCount = 0
+    for _, record in ipairs(recordsArray) do
+        if not (record.indexData and record.indexData.hidden) then visibleCount = visibleCount + 1 end
     end
+
+    self:SetStatus(
+        Loca.FormatPlural(Loca.Keys.STATUS_FOUND_PRESETS_SINGULAR, Loca.Keys.STATUS_FOUND_PRESETS_PLURAL, visibleCount)
+    )
+    CPFPrint(1, "Refreshed UI with %d preset(s)", visibleCount)
+
+    -- Also update compatibility when refreshing presets
+    self:UpdatePresetCompatibility()
 end
 
+---@param record PresetRecord|nil
 function State:SelectPreset(record)
     self.SelectedPreset:OnNext(record)
     if record and record.preset then
@@ -129,11 +139,11 @@ function State:SelectPreset(record)
     self:SetMode(VIEW_MODE)
 end
 
+---@return PresetData|nil
 function State:UpdateCapturedData()
-    if not self.TargetCharacterUUID then
-        self.TargetCharacterUUID = _C().Uuid.EntityUuid
-    end
+    if not self.TargetCharacterUUID then self.TargetCharacterUUID = _C().Uuid.EntityUuid end
 
+    ---@type PresetData|nil
     local data = nil
     if self.TargetCharacterUUID then
         local character = Ext.Entity.Get(self.TargetCharacterUUID)
@@ -145,7 +155,7 @@ function State:UpdateCapturedData()
 
     -- Fallback to existing captured data if re-capture failed
     if not data then
-        data = self.CapturedData:GetValue()
+        data = self.CapturedData:GetValue() --[[@as PresetData|nil]]
     end
 
     return data
@@ -154,6 +164,7 @@ end
 --- Selects the controlled character, then adds the player's Dream Guardians when the server replies
 function State:ResetCopySources()
     local character = _C()
+    ---@type CopySource
     local characterSource = { Name = "" }
     if character and character.DisplayName then
         characterSource.Name = Ext.Loca.GetTranslatedString(character.DisplayName.NameKey.Handle.Handle)
@@ -163,11 +174,17 @@ function State:ResetCopySources()
     self.CopySources:OnNext({ characterSource })
 
     NetChannels.RequestDreamGuardians:RequestToServer({}, function(response)
+        ---@cast response { Guardians: DreamGuardianData[] }
+        ---@type CopySource[]
         local sources = { characterSource }
         for _, guardian in ipairs(response.Guardians) do
             table.insert(sources, {
-                Name = Loca.Format(Loca.Keys.UI_SOURCE_DREAM_GUARDIAN, guardian.AvatarName, Loca.Get(Loca.Keys.VANILLA_DREAM_GUARDIAN)),
-                Data = guardian.Data
+                Name = Loca.Format(
+                    Loca.Keys.UI_SOURCE_DREAM_GUARDIAN,
+                    guardian.AvatarName,
+                    Loca.Get(Loca.Keys.VANILLA_DREAM_GUARDIAN)
+                ),
+                Data = guardian.Data,
             })
         end
         self.CopySources:OnNext(sources)
@@ -178,52 +195,46 @@ end
 function State:SelectCopySource(index)
     self.SelectedCopySource = index
 
-    local source = self.CopySources:GetValue()[index]
+    local sources = self.CopySources:GetValue() --[[@as CopySource[] ]]
+    local source = sources[index]
     if source.Data then
         self.CapturedData:OnNext(source.Data)
     else
         self:UpdateCapturedData()
     end
 
-    local presetData = self.NewPresetData:GetValue()
+    local presetData = self.NewPresetData:GetValue() --[[@as NewPresetForm]]
     presetData.Name = source.Name
     self.NewPresetData:OnNext(presetData)
 end
 
 function State:UpdateFormDefaults()
     -- Get the client player entity
-    if RequestUserInfo then
-        RequestUserInfo({
-            OnSuccess = function(response)
-                local data = self.NewPresetData:GetValue()
-                if response.UserName and response.UserName ~= "" then
-                    data.Author = response.UserName
-                end
-                local entity = _C()
-                if entity then
-                    data.Name = Ext.Loca.GetTranslatedString(entity.DisplayName.NameKey.Handle.Handle)
-                end
+    RequestUserInfo({
+        OnSuccess = function(response)
+            local data = self.NewPresetData:GetValue() --[[@as NewPresetForm]]
+            if response.UserName and response.UserName ~= "" then data.Author = response.UserName end
+            local entity = _C()
+            if entity then data.Name = Ext.Loca.GetTranslatedString(entity.DisplayName.NameKey.Handle.Handle) end
 
-                -- Trigger reactive update
-                self.NewPresetData:OnNext(data)
-                CPFPrint(1, string.format("Populated preset defaults: Author=%s, Name=%s",
-                    data.Author, data.Name))
-            end,
-            OnFailure = function(response)
-                CPFWarn(1, "Failed to retrieve user info from server")
-            end
-        })
-    end
+            -- Trigger reactive update
+            self.NewPresetData:OnNext(data)
+            CPFPrint(1, "Populated preset defaults: Author=%s, Name=%s", data.Author, data.Name)
+        end,
+        OnFailure = function(response)
+            CPFWarn(1, "Failed to retrieve user info from server")
+        end,
+    })
 end
 
 function State:UpdatePresetCompatibility()
     -- Trigger UI refresh by re-emitting presets
     -- This ensures that the preset list in Window.lua re-renders and re-evaluates compatibility
-    self.Presets:OnNext(self.Presets:GetValue())
+    self.Presets:OnNext(self.Presets:GetValue() --[[@as PresetRecord[] ]])
 end
 
 function State:RefreshUI()
-    local currentMode = self.ViewMode:GetValue()
+    local currentMode = self.ViewMode:GetValue() --[[@as string]]
     self.ViewMode:OnNext(currentMode)
 end
 
@@ -236,9 +247,7 @@ function State:CaptureCharacterData()
         end
 
         -- Store the target UUID for later use (saving)
-        if player.Uuid then
-            self.TargetCharacterUUID = player.Uuid.EntityUuid
-        end
+        if player.Uuid then self.TargetCharacterUUID = player.Uuid.EntityUuid end
 
         -- Get the unified data (Stats + Appearance)
         local unifiedData = Preset.ExtractData(player, true)
@@ -251,47 +260,42 @@ function State:CaptureCharacterData()
 
         self.CapturedData:OnNext(unifiedData)
 
-
         -- Get character name for display
         local displayName = ""
         if player.DisplayName and player.DisplayName.NameKey then
             displayName = Ext.Loca.GetTranslatedString(player.DisplayName.NameKey.Handle.Handle)
         end
 
-        self:SetMode("CREATE")
+        self:SetMode(CREATE_MODE)
         self:SetStatus(Loca.Format(Loca.Keys.STATUS_CAPTURED_DATA, displayName))
         CPFPrint(1, "Successfully captured CCA data from player")
     end
 
     -- Get the client player entity
-    if RequestUserInfo then
-        RequestUserInfo({
-            OnSuccess = function(response)
-                local character = _C()
-                local data = self.NewPresetData:GetValue()
-                if response.UserName and response.UserName ~= "" then
-                    data.Author = response.UserName
-                end
-                if character and character.DisplayName then
-                    data.Name = Ext.Loca.GetTranslatedString(character.DisplayName.NameKey.Handle.Handle)
-                end
-
-                self:ResetCopySources()
-                captureData(character)
-                -- Trigger reactive update
-                self.NewPresetData:OnNext(data)
-                CPFPrint(1, string.format("Populated preset defaults: Author=%s, Name=%s",
-                    data.Author, data.Name))
-            end,
-            OnFailure = function(response)
-                CPFWarn(1, "Failed to retrieve user info from server")
+    RequestUserInfo({
+        OnSuccess = function(response)
+            local character = _C()
+            local data = self.NewPresetData:GetValue() --[[@as NewPresetForm]]
+            if response.UserName and response.UserName ~= "" then data.Author = response.UserName end
+            if character and character.DisplayName then
+                data.Name = Ext.Loca.GetTranslatedString(character.DisplayName.NameKey.Handle.Handle)
             end
-        })
-    end
+
+            self:ResetCopySources()
+            captureData(character)
+            -- Trigger reactive update
+            self.NewPresetData:OnNext(data)
+            CPFPrint(1, "Populated preset defaults: Author=%s, Name=%s", data.Author, data.Name)
+        end,
+        OnFailure = function(response)
+            CPFWarn(1, "Failed to retrieve user info from server")
+        end,
+    })
 end
 
 function State:SaveNewPreset()
-    local source = self.CopySources:GetValue()[self.SelectedCopySource]
+    local sources = self.CopySources:GetValue() --[[@as CopySource[] ]]
+    local source = sources[self.SelectedCopySource]
     -- Re-capture the character on save to ensure its data is up-to-date
     local data = source.Data or self:UpdateCapturedData()
 
@@ -300,7 +304,7 @@ function State:SaveNewPreset()
         return
     end
 
-    local presetData = self.NewPresetData:GetValue()
+    local presetData = self.NewPresetData:GetValue() --[[@as NewPresetForm]]
     local name = presetData.Name
     if name == "" then
         self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_NAME_REQUIRED))
@@ -308,7 +312,7 @@ function State:SaveNewPreset()
     end
 
     -- Use global Preset module
-    if not (Preset and Preset.Create) then
+    if not Preset.Create then
         CPFWarn(0, "Preset module not loaded")
         self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_PRESET_MODULE_NOT_LOADED))
         return
@@ -323,12 +327,10 @@ function State:SaveNewPreset()
 
     -- Get target entity for portrait generation; a guardian preset must not get the character's portrait
     local targetEntity = nil
-    if self.TargetCharacterUUID and not source.Data then
-        targetEntity = Ext.Entity.Get(self.TargetCharacterUUID)
-    end
+    if self.TargetCharacterUUID and not source.Data then targetEntity = Ext.Entity.Get(self.TargetCharacterUUID) end
 
     -- Use Preset module to orchestrate the complete save workflow
-    if not (Preset and Preset.SaveUserPreset) then
+    if not Preset.SaveUserPreset then
         CPFWarn(0, "Preset.SaveUserPreset not available")
         self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_PRESET_MODULE_NOT_LOADED))
         return
@@ -336,7 +338,7 @@ function State:SaveNewPreset()
 
     local success, err = Preset.SaveUserPreset(newPreset, targetEntity)
     if not success then
-        CPFWarn(1, "Failed to save preset: " .. tostring(err))
+        CPFWarn(1, "Failed to save preset: %s", tostring(err))
         self:SetStatus(Loca.Format(Loca.Keys.STATUS_ERROR_REGISTER_PRESET, tostring(err)))
         return
     end
@@ -346,32 +348,46 @@ function State:SaveNewPreset()
 
     -- Select the new preset (need to fetch the record)
     local record = PresetRegistry.Get(newPreset._id)
-    if record then
-        self:SelectPreset(record)
-    end
+    if record then self:SelectPreset(record) end
 end
 
 -- Never fall back to a cached character or Dream Guardian when overwriting an existing file.
+---@param draft Preset
+---@return Preset|nil
 local function captureForEdit(draft)
     local player = _C()
     local data = player and Preset.ExtractData(player, true)
-    local stats = data and data.CCStats
-    local visuals = data and data.CCAppearance and data.CCAppearance.Visuals
-    if not stats or not UuidValidator.IsValidUuid(stats.Race) or stats.Race == Constants.NULL_UUID
-        or stats.BodyShape == nil or stats.BodyType == nil or not visuals or #visuals == 0 then
+    if not data then return nil end
+    local stats = data.CCStats
+    local visuals = data.CCAppearance and data.CCAppearance.Visuals
+    if
+        not stats
+        or not UuidValidator.IsValidUuid(stats.Race)
+        or stats.Race == Constants.NULL_UUID
+        or stats.BodyShape == nil
+        or stats.BodyType == nil
+        or not visuals
+        or #visuals == 0
+    then
         return nil
     end
     return Preset.Create(draft.Name, draft.Author, draft.Version, data)
 end
 
 --- Freeze the edits before confirmation. The original record stays untouched until the write succeeds.
+---@param original Preset
+---@param name string
+---@param author string
+---@param version string
+---@param replaceAppearance boolean
+---@return Preset|nil
 function State:PreparePresetEdit(original, name, author, version, replaceAppearance)
     if not name:find("%S") or not version:find("%S") then
         self:SetStatus(Loca.Get(Loca.Keys.STATUS_EDIT_FIELDS_REQUIRED))
         return
     end
 
-    local draft = Table.deepcopy(original)
+    local draft = Table.deepcopy(original) --[[@as Preset]]
     draft.Name, draft.Author, draft.Version = name, author, version
     if replaceAppearance then
         -- Expected error: capture fails when appearance data is incomplete.
@@ -388,20 +404,21 @@ function State:PreparePresetEdit(original, name, author, version, replaceAppeara
     return draft
 end
 
+---@param record PresetRecord
+---@param original Preset
+---@param draft Preset
 function State:SavePresetEdit(record, original, draft)
-    if self.ViewMode:GetValue() ~= VIEW_MODE or self.SelectedPreset:GetValue() ~= record then return end
+    local viewMode = self.ViewMode:GetValue() --[[@as string]]
+    if viewMode ~= VIEW_MODE or self.SelectedPreset:GetValue() ~= record then return end
     -- Expected error: PresetManager.UpdateUserPreset can throw on I/O errors.
     local ok, saved, err, fileToCheck = pcall(PresetManager.UpdateUserPreset, record, original, draft)
     if not ok or not saved then
+        ---@type boolean|string|nil
         local reason = saved
         if ok then reason = err end
         CPFWarn(0, "Failed to update preset: %s", tostring(reason))
-        local status
-        if fileToCheck then
-            status = Loca.Format(Loca.Keys.STATUS_EDIT_CHECK_FILE, fileToCheck)
-        else
-            status = Loca.Get(Loca.Keys.STATUS_ERROR_EDIT_PRESET)
-        end
+        local status = Loca.Get(Loca.Keys.STATUS_ERROR_EDIT_PRESET)
+        if fileToCheck then status = Loca.Format(Loca.Keys.STATUS_EDIT_CHECK_FILE, fileToCheck) end
         self:SetStatus(status)
         return
     end
@@ -416,7 +433,7 @@ end
 function State:ArchivePreset(record)
     if not record or not record.preset then return end
 
-    if not (PresetManager and PresetManager.ArchivePreset) then
+    if not PresetManager.ArchivePreset then
         CPFWarn(0, "PresetManager not available")
         self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_DISCOVERY_NOT_AVAILABLE))
         return
@@ -424,7 +441,7 @@ function State:ArchivePreset(record)
 
     local success, err = PresetManager.ArchivePreset(record.preset._id)
     if not success then
-        CPFWarn(0, "Failed to archive preset: " .. tostring(err))
+        CPFWarn(0, "Failed to archive preset: %s", tostring(err))
         self:SetStatus(Loca.Format(Loca.Keys.STATUS_ERROR_ARCHIVE_PRESET, tostring(err)))
         return
     end
@@ -439,7 +456,7 @@ end
 function State:UnarchivePreset(record)
     if not record or not record.preset then return end
 
-    if not (PresetManager and PresetManager.UnarchivePreset) then
+    if not PresetManager.UnarchivePreset then
         CPFWarn(0, "PresetManager not available")
         self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_DISCOVERY_NOT_AVAILABLE))
         return
@@ -447,7 +464,7 @@ function State:UnarchivePreset(record)
 
     local success, err = PresetManager.UnarchivePreset(record.preset._id)
     if not success then
-        CPFWarn(0, "Failed to unarchive preset: " .. tostring(err))
+        CPFWarn(0, "Failed to unarchive preset: %s", tostring(err))
         self:SetStatus(Loca.Format(Loca.Keys.STATUS_ERROR_UNARCHIVE_PRESET, tostring(err)))
         return
     end
@@ -456,9 +473,7 @@ function State:UnarchivePreset(record)
     -- Keep the preset selected after unarchiving
     -- We need to get the updated record from the registry
     local updatedRecord = PresetRegistry.Get(record.preset._id)
-    if updatedRecord then
-        self.SelectedPreset:OnNext(updatedRecord)
-    end
+    if updatedRecord then self.SelectedPreset:OnNext(updatedRecord) end
 end
 
 --- Delete an archived user preset from the index and clear its file
@@ -466,7 +481,7 @@ end
 function State:DeletePreset(record)
     if not record or not record.preset then return end
 
-    if not (PresetManager and PresetManager.DeletePreset) then
+    if not PresetManager.DeletePreset then
         CPFWarn(0, "PresetManager not available")
         self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_DISCOVERY_NOT_AVAILABLE))
         return
@@ -474,7 +489,7 @@ function State:DeletePreset(record)
 
     local success, err = PresetManager.DeletePreset(record.preset._id)
     if not success then
-        CPFWarn(0, "Failed to delete preset: " .. tostring(err))
+        CPFWarn(0, "Failed to delete preset: %s", tostring(err))
         self:SetStatus(Loca.Format(Loca.Keys.STATUS_ERROR_DELETE_PRESET, tostring(err)))
         return
     end
@@ -484,15 +499,10 @@ function State:DeletePreset(record)
     self.SelectedPreset:OnNext(nil)
 end
 
+---@param record PresetRecord
 function State:ApplyPreset(record)
     if not record or not record.preset then return end
     local preset = record.preset
-
-    if not RequestApplyPreset then
-        CPFWarn(0, "RequestApplyPreset not available")
-        self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_APPLY_NOT_AVAILABLE))
-        return
-    end
 
     -- Get the client player entity
     local player = _C()
@@ -515,71 +525,79 @@ function State:ApplyPreset(record)
     RequestApplyPreset(playerUuid, preset, {
         OnSuccess = function(response)
             if response.Warnings and #response.Warnings > 0 then
-                self:SetStatus(Loca.Format(Loca.Keys.STATUS_APPLIED_PRESET_WITH_WARNINGS, preset.Name,
-                    table.concat(response.Warnings, "; ")))
+                self:SetStatus(
+                    Loca.Format(
+                        Loca.Keys.STATUS_APPLIED_PRESET_WITH_WARNINGS,
+                        preset.Name,
+                        table.concat(response.Warnings, "; ")
+                    )
+                )
             else
                 self:SetStatus(Loca.Format(Loca.Keys.STATUS_APPLIED_PRESET, preset.Name))
             end
-            CPFPrint(1, "Successfully applied preset: " .. preset.Name)
+            CPFPrint(1, "Successfully applied preset: %s", preset.Name)
         end,
         OnFailure = function(warnings, response)
             if warnings and #warnings > 0 then
-                self:SetStatus(Loca.Format(Loca.Keys.STATUS_FAILED_APPLY_PRESET_WITH_WARNINGS,
-                    table.concat(warnings, "; ")))
+                self:SetStatus(
+                    Loca.Format(Loca.Keys.STATUS_FAILED_APPLY_PRESET_WITH_WARNINGS, table.concat(warnings, "; "))
+                )
             else
                 self:SetStatus(Loca.Get(Loca.Keys.STATUS_FAILED_APPLY_PRESET))
             end
-            CPFWarn(0, "Failed to apply preset: " .. preset.Name)
-        end
+            CPFWarn(0, "Failed to apply preset: %s", preset.Name)
+        end,
     })
 end
 
-function State:ImportFromBuffer()
-    if self.ImportBuffer:GetValue() == "" then
-        self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_IMPORT_EMPTY))
-        return
-    end
-
-    if not Preset or not Preset.Deserialize then
-        CPFWarn(0, "Preset module not loaded")
-        self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_PRESET_MODULE_NOT_LOADED))
-        return
-    end
-
-    local success, presetOrError, presetDeserializeError = xpcall(
-        function()
-            return Preset.Deserialize(self.ImportBuffer:GetValue())
-        end,
-        function(err)
-            return debug.traceback(tostring(err), 2)
-        end
-    )
+---@param buffer string
+---@return Preset|nil preset
+---@return string? errorMessage
+local function deserializeImportedPreset(buffer)
+    -- Expected error: Preset.Deserialize can throw on malformed input.
+    local success, presetOrError, presetDeserializeError = xpcall(function()
+        return Preset.Deserialize(buffer)
+    end, function(err)
+        return debug.traceback(tostring(err), 2)
+    end)
 
     if not success then
-        CPFWarn(0, "Import failed: " .. tostring(presetOrError))
-        self:SetStatus(Loca.Format(Loca.Keys.STATUS_IMPORT_ERROR, tostring(presetOrError)))
-        return
+        local trace = tostring(presetOrError)
+        CPFWarn(0, "Import failed: %s", trace)
+        return nil, trace
     end
 
     -- Handle xpcall result (first return is success boolean)
     if not presetOrError then
         local errorMessage = Preset.GetErrorMessage(presetDeserializeError)
-        CPFWarn(0, "Failed to parse/validate import buffer: " .. errorMessage)
-        self:SetStatus(Loca.Format(Loca.Keys.STATUS_IMPORT_ERROR, errorMessage))
+        CPFWarn(0, "Failed to parse/validate import buffer: %s", errorMessage)
+        return nil, errorMessage
+    end
+
+    return presetOrError, nil
+end
+
+function State:ImportFromBuffer()
+    local buffer = self.ImportBuffer:GetValue() --[[@as string]]
+    if buffer == "" then
+        self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_IMPORT_EMPTY))
         return
     end
 
-    -- Deserialize returns (preset, err), so we need to check the actual result
-    local actualPreset, validationErr = presetOrError, presetDeserializeError
+    if not Preset.Deserialize then
+        CPFWarn(0, "Preset module not loaded")
+        self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_PRESET_MODULE_NOT_LOADED))
+        return
+    end
+
+    local actualPreset, errorMessage = deserializeImportedPreset(buffer)
     if not actualPreset then
-        local errorMessage = Preset.GetErrorMessage(validationErr)
-        CPFWarn(0, "Failed to deserialize import buffer: " .. errorMessage)
-        self:SetStatus(Loca.Format(Loca.Keys.STATUS_IMPORT_ERROR, errorMessage))
+        self:SetStatus(Loca.Format(Loca.Keys.STATUS_IMPORT_ERROR, errorMessage or ""))
         return
     end
 
     -- Use PresetManager to register (handles both registry and index)
-    if not (PresetManager and PresetManager.SaveUserPreset) then
+    if not PresetManager.SaveUserPreset then
         CPFWarn(0, "PresetManager not available")
         self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_DISCOVERY_NOT_AVAILABLE))
         return
@@ -587,7 +605,7 @@ function State:ImportFromBuffer()
 
     local registrationSuccess, err = PresetManager.SaveUserPreset(actualPreset)
     if not registrationSuccess then
-        CPFWarn(0, "Failed to register imported preset: " .. tostring(err))
+        CPFWarn(0, "Failed to register imported preset: %s", tostring(err))
         self:SetStatus(Loca.Format(Loca.Keys.STATUS_IMPORT_ERROR, tostring(err)))
         return
     end
@@ -599,9 +617,7 @@ function State:ImportFromBuffer()
     self:RefreshPresets()
 
     local record = PresetRegistry.Get(actualPreset._id)
-    if record then
-        self:SelectPreset(record)
-    end
+    if record then self:SelectPreset(record) end
 end
 
 return State

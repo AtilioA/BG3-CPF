@@ -11,7 +11,7 @@ NetChannels = {}
 ---@return ExtenderNetChannel
 local function createChannel(channelName)
     ---@type ExtenderNetChannel
-    local channel = Ext.Net.CreateChannel(ModuleUUID, channelName)
+    local channel = Ext.Net.CreateChannel(ModuleUUID, channelName) --[[@as ExtenderNetChannel]]
     return channel
 end
 

@@ -17,7 +17,7 @@ ResourceHelper.ResourceTypes = {
     "CharacterCreationSharedVisual",
     "CharacterCreationSkinColor",
     "CharacterCreationVOLine",
-    "ColorDefinition"
+    "ColorDefinition",
 }
 
 ResourceHelper.UnwantedCharacters = {
@@ -32,10 +32,12 @@ function ResourceHelper:CleanDisplayName(displayName)
 end
 
 --- Helper to safely get display name
---- Removes unwanted charactersSet (★) from the display nameet---@param resource any
+--- Removes unwanted characters (★) from the display name
+---@param resource any
 ---@return string
 local function GetDisplayName(resource)
     if resource.DisplayName and resource.DisplayName.Get then
+        ---@type string
         local displayName = resource.DisplayName:Get()
         -- Remove the "★ " marker at the source
         local cleaned = ResourceHelper:CleanDisplayName(displayName)
@@ -44,8 +46,10 @@ local function GetDisplayName(resource)
     return ""
 end
 
+---@alias ResourceStrategy fun(resource: any): string, string
+
 --- Strategy table for extracting resource details
----@type table<string, fun(resource: any): string, string>
+---@type table<string, ResourceStrategy>
 ResourceHelper.Strategies = {
     -- Types that have a SlotName
     CharacterCreationAppearanceVisual = function(resource)
@@ -95,14 +99,13 @@ ResourceHelper.Strategies = {
 }
 
 --- Safely executes a strategy function
----@param strategy fun(resource: any): string, string
+---@param strategy ResourceStrategy
 ---@param resource any
 ---@return string displayName, string slotName
 function ResourceHelper:SafeExecute(strategy, resource)
+    -- A strategy can raise when a static resource lacks the expected fields.
     local success, name, slot = pcall(strategy, resource)
-    if success then
-        return name, slot
-    end
+    if success then return name, slot end
     CPFWarn(2, "Failed to get resource details.")
     return "Unknown", "Unknown"
 end
@@ -112,19 +115,15 @@ end
 ---@param resourceType string|nil Optional type hint
 ---@return string displayName, string slotName
 function ResourceHelper:GetResourceDetails(resourceUUID, resourceType)
-    if not resourceUUID or resourceUUID == "" or resourceUUID == Constants.NULL_UUID then
-        return
-            "None", "None"
-    end
+    if not resourceUUID or resourceUUID == "" or resourceUUID == Constants.NULL_UUID then return "None", "None" end
 
     local resource = nil
+    ---@type string|nil
     local foundType = nil
 
     if resourceType then
         resource = Ext.StaticData.Get(resourceUUID, resourceType)
-        if resource then
-            foundType = resourceType
-        end
+        if resource then foundType = resourceType end
     else
         -- Try all resource types
         for _, type in ipairs(self.ResourceTypes) do
@@ -138,10 +137,9 @@ function ResourceHelper:GetResourceDetails(resourceUUID, resourceType)
 
     if not resource then return "Unknown", "Unknown" end
 
+    ---@type ResourceStrategy|nil
     local strategy = self.Strategies[foundType]
-    if strategy then
-        return self:SafeExecute(strategy, resource)
-    end
+    if strategy then return self:SafeExecute(strategy, resource) end
 
     -- Fallback strategy
     return self:SafeExecute(function(res)

@@ -107,8 +107,7 @@ LocalizationManager.Keys = {
     UI_BUTTON_APPLY = "h4fefda7199694bc78271c533da7cb00aa653",
     UI_MISSING_MOD = "h260064d4905642cbaf2f04ca04e7bef407bb",
     UI_WARN_MISSING_MOD = "h836f1668294f4e6f8967ed01a320f7767g40",
-    UI_MSG_COMPATIBILITY_WARNING =
-    "hf6f1da3cd40b4119acffc9c6513bd22f7514",
+    UI_MSG_COMPATIBILITY_WARNING = "hf6f1da3cd40b4119acffc9c6513bd22f7514",
     UI_TITLE_COMPATIBILITY_WARNING = "h2d9f1ea6dff841a984ed22f83974fa24bee3",
     UI_BUTTON_ARCHIVE_PRESET = "h56e4c13b0e464c6094a2fb7d312f814bgc11",
     UI_BUTTON_UNARCHIVE_PRESET = "h7e2f9a4c8d5b6c3e1a9f8d7c6b5a4e3d2c1b",
@@ -176,8 +175,8 @@ function LocalizationManager.Get(key)
 
     -- Error handling: detect missing translations
     if not result or result == "" or result == key then
-        Ext.Utils.PrintWarning("[LocalizationManager] Missing translation for key: " .. tostring(key))
-        return "[NO LOCA: " .. tostring(key) .. "]"
+        Ext.Utils.PrintWarning("[LocalizationManager] Missing translation for key: " .. key)
+        return "[NO LOCA: " .. key .. "]"
     end
 
     local processedLocaStr = LocalizationManager.ProcessLocalizedString(result)
@@ -196,8 +195,8 @@ function LocalizationManager.Format(key, ...)
 
     -- Error handling: detect missing translations
     if not template or template == "" or template == key then
-        Ext.Utils.PrintWarning("[LocalizationManager] Missing translation for key: " .. tostring(key))
-        return "[NO LOCA " .. tostring(key) .. "]"
+        Ext.Utils.PrintWarning("[LocalizationManager] Missing translation for key: " .. key)
+        return "[NO LOCA " .. key .. "]"
     end
 
     -- Check if we have enough arguments for placeholders
@@ -221,12 +220,11 @@ function LocalizationManager.Format(key, ...)
         local value = args[index]
 
         -- Return the value or keep the placeholder if missing
-        return value ~= nil and tostring(value) or "[" .. n .. "]"
+        if value ~= nil then return tostring(value) end
+        return "[" .. n .. "]"
     end)
 
-    if not result then
-        CPFWarn(0, "Couldn't format localized string" .. tostring(key))
-    end
+    if not result then CPFWarn(0, "Couldn't format localized string" .. key) end
 
     local processedLocaStr = LocalizationManager.ProcessLocalizedString(result)
 
@@ -241,7 +239,8 @@ end
 --- @param ... any Additional values to interpolate
 --- @return string The localized and interpolated string
 function LocalizationManager.FormatPlural(singularKey, pluralKey, count, ...)
-    local key = count == 1 and singularKey or pluralKey
+    local key = pluralKey
+    if count == 1 then key = singularKey end
     return LocalizationManager.Format(key, count, ...)
 end
 

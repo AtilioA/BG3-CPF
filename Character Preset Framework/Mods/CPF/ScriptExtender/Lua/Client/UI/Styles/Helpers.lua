@@ -1,9 +1,11 @@
 StyleHelpers = {}
 
+local DISABLED_ALPHA = 0.5
+
 --- DisabledAlpha exists, but I don't know how to use it (?)
 --- Sets button style to more transparent and disable it
 function StyleHelpers.DisableButton(button)
-    button:SetStyle("Alpha", 0.5)
+    button:SetStyle("Alpha", DISABLED_ALPHA)
     button.Disabled = true
 end
 
@@ -34,6 +36,5 @@ end
 --         end
 --     end
 -- end
-
 
 return StyleHelpers

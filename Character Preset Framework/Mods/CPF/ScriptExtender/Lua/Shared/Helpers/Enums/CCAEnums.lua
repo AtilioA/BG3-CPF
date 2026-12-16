@@ -5,6 +5,16 @@
 --- @field Elements table<integer, string>
 CCAEnums = {}
 
+local ADDITIONAL_CHOICE_FRECKLES_WEIGHT = 3
+local ADDITIONAL_CHOICE_OLDNESS = 4
+local ELEMENT_SCALES = 3
+local ELEMENT_HAIR_GRAYING = 4
+local ELEMENT_HAIR_HIGHLIGHTS = 5
+local ELEMENT_SCAR = 6
+local ELEMENT_LIPS_MAKEUP = 7
+local ELEMENT_HORNS_COLOR = 8
+local ELEMENT_HORNS_TIP_COLOR = 9
+
 ---@alias CCAEnums.AdditionalChoiceValue
 ---| 'Vitiligo'
 ---| 'Freckles'
@@ -17,8 +27,8 @@ CCAEnums = {}
 CCAEnums.AdditionalChoices = {
     [1] = "Vitiligo",
     [2] = "Freckles",
-    [3] = "FrecklesWeight",
-    [4] = "Oldness",
+    [ADDITIONAL_CHOICE_FRECKLES_WEIGHT] = "FrecklesWeight",
+    [ADDITIONAL_CHOICE_OLDNESS] = "Oldness",
 }
 
 ---@alias CCAEnums.ElementValue
@@ -38,22 +48,20 @@ CCAEnums.AdditionalChoices = {
 CCAEnums.Elements = {
     [1] = "FaceTats",
     [2] = "Makeup",
-    [3] = "Scales",
-    [4] = "HairGraying",
-    [5] = "HairHighlights",
-    [6] = "Scar",
-    [7] = "LipsMakeup",
-    [8] = "HornsColor",
-    [9] = "HornsTipColor",
+    [ELEMENT_SCALES] = "Scales",
+    [ELEMENT_HAIR_GRAYING] = "HairGraying",
+    [ELEMENT_HAIR_HIGHLIGHTS] = "HairHighlights",
+    [ELEMENT_SCAR] = "Scar",
+    [ELEMENT_LIPS_MAKEUP] = "LipsMakeup",
+    [ELEMENT_HORNS_COLOR] = "HornsColor",
+    [ELEMENT_HORNS_TIP_COLOR] = "HornsTipColor",
 }
 
 --- Get the human-readable name for an AdditionalChoices index
 --- @param index integer|nil
 --- @return CCAEnums.AdditionalChoiceValue|nil
 function CCAEnums.GetAdditionalChoiceName(index)
-    if type(index) ~= "number" then
-        return nil
-    end
+    if type(index) ~= "number" then return nil end
     return CCAEnums.AdditionalChoices[index]
 end
 
@@ -61,9 +69,7 @@ end
 --- @param index integer|nil
 --- @return CCAEnums.ElementValue|nil
 function CCAEnums.GetElementName(index)
-    if type(index) ~= "number" then
-        return nil
-    end
+    if type(index) ~= "number" then return nil end
     return CCAEnums.Elements[index]
 end
 
@@ -72,9 +78,7 @@ end
 --- @return table
 function CCAEnums.MapAdditionalChoices(choices)
     local result = {}
-    if choices == nil then
-        return result
-    end
+    if choices == nil then return result end
     for i, value in ipairs(choices) do
         local name = CCAEnums.GetAdditionalChoiceName(i) -- Round to nearest integer for lookup
         table.insert(result, { Name = name, Value = value })
@@ -83,13 +87,11 @@ function CCAEnums.MapAdditionalChoices(choices)
 end
 
 --- Map a list of Elements to structured entries with Name and all element properties
---- @param elements table[]|nil
+--- @param elements table<string, any>[]|nil
 --- @return table
 function CCAEnums.MapElements(elements)
     local result = {}
-    if elements == nil then
-        return result
-    end
+    if elements == nil then return result end
     for i, element in ipairs(elements) do
         local name = CCAEnums.GetElementName(i) -- Use array index for enum lookup
         -- Create a copy of the element adding the Name field

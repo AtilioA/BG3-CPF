@@ -8,40 +8,54 @@ PresetCompatibility = {}
 function PresetCompatibility.CheckStats(presetStats, targetStats)
     local warnings = {}
 
-    if not presetStats or not targetStats then
-        return warnings
-    end
+    if not presetStats or not targetStats then return warnings end
 
     -- Check BodyShape
     if presetStats.BodyShape and targetStats.BodyShape and presetStats.BodyShape ~= targetStats.BodyShape then
-        table.insert(warnings,
-            Loca.Format(Loca.Keys.COMPAT_WARN_BODY_SHAPE,
+        table.insert(
+            warnings,
+            Loca.Format(
+                Loca.Keys.COMPAT_WARN_BODY_SHAPE,
                 ValueSerializer.Serialize(presetStats.BodyShape, "BodyShape"),
-                ValueSerializer.Serialize(targetStats.BodyShape, "BodyShape")))
+                ValueSerializer.Serialize(targetStats.BodyShape, "BodyShape")
+            )
+        )
     end
 
     -- Check BodyType
     if presetStats.BodyType and targetStats.BodyType and presetStats.BodyType ~= targetStats.BodyType then
-        table.insert(warnings,
-            Loca.Format(Loca.Keys.COMPAT_WARN_BODY_TYPE,
+        table.insert(
+            warnings,
+            Loca.Format(
+                Loca.Keys.COMPAT_WARN_BODY_TYPE,
                 ValueSerializer.Serialize(presetStats.BodyType, "BodyType"),
-                ValueSerializer.Serialize(targetStats.BodyType, "BodyType")))
+                ValueSerializer.Serialize(targetStats.BodyType, "BodyType")
+            )
+        )
     end
 
     -- Check Race
     if presetStats.Race and targetStats.Race and presetStats.Race ~= targetStats.Race then
-        table.insert(warnings,
-            Loca.Format(Loca.Keys.COMPAT_WARN_RACE,
+        table.insert(
+            warnings,
+            Loca.Format(
+                Loca.Keys.COMPAT_WARN_RACE,
                 ValueSerializer.Serialize(presetStats.Race, "Race"),
-                ValueSerializer.Serialize(targetStats.Race, "Race")))
+                ValueSerializer.Serialize(targetStats.Race, "Race")
+            )
+        )
     end
 
     -- Check SubRace
     if presetStats.SubRace and targetStats.SubRace and presetStats.SubRace ~= targetStats.SubRace then
-        table.insert(warnings,
-            Loca.Format(Loca.Keys.COMPAT_WARN_SUBRACE,
+        table.insert(
+            warnings,
+            Loca.Format(
+                Loca.Keys.COMPAT_WARN_SUBRACE,
                 ValueSerializer.Serialize(presetStats.SubRace, "Subrace"),
-                ValueSerializer.Serialize(targetStats.SubRace, "Subrace")))
+                ValueSerializer.Serialize(targetStats.SubRace, "Subrace")
+            )
+        )
     end
 
     return warnings
@@ -60,9 +74,7 @@ function PresetCompatibility.Check(preset, targetEntity)
     end
 
     local targetStats = CCA.ResolveCharacterStats(targetEntity)
-    if not targetStats then
-        return warnings
-    end
+    if not targetStats then return warnings end
 
     return PresetCompatibility.CheckStats(preset.Data.CCStats, targetStats)
 end
@@ -73,13 +85,12 @@ end
 function PresetCompatibility.CheckMods(preset)
     local missingMods = {}
 
-    if not preset or not preset.Dependencies then
-        return missingMods
-    end
+    if not preset or not preset.Dependencies then return missingMods end
 
     for _, depEntry in ipairs(preset.Dependencies) do
         for modUUID, modInfo in pairs(depEntry) do
             if not Ext.Mod.IsModLoaded(modUUID) then
+                ---@cast modInfo any
                 table.insert(missingMods, string.format("%s (%s)", modInfo.Name or "Unknown Mod", modUUID))
             end
         end

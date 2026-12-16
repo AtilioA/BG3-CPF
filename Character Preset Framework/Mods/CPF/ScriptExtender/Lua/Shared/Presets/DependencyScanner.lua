@@ -1,5 +1,6 @@
 ---@class DependencyScanner
 DependencyScanner = {}
+---@type ResourceHelper
 local ResourceHelper = Ext.Require("Shared/Helpers/ResourceHelper.lua")
 
 ---@class DependencyResource
@@ -7,34 +8,47 @@ local ResourceHelper = Ext.Require("Shared/Helpers/ResourceHelper.lua")
 ---@field ResourceUUID string
 ---@field SlotName string
 
----@class ModDependency
+---@class ModDependencyInfo
 ---@field ModName string
 ---@field Resources DependencyResource[]
 
+---@alias ModDependency table<string, ModDependencyInfo>
+
 -- nil means unbuilt; a completed scan can legitimately find no modded resources.
-local resourceToModMap, modUUIDToNameMap
+---@type table<string, string>|nil
+local resourceToModMap
+---@type table<string, string>|nil
+local modUUIDToNameMap
+
+---@param resourceOwners table<string, string>
+---@param modUUID Guid
+local function addModResources(resourceOwners, modUUID)
+    for _, resourceType in ipairs(ResourceHelper.ResourceTypes) do
+        ---@cast resourceType ExtResourceManagerType
+        local resources = Ext.StaticData.GetByModId(resourceType, modUUID)
+        if resources then
+            for _, resourceUUID in pairs(resources) do
+                resourceOwners[resourceUUID] = modUUID
+            end
+        end
+    end
+end
 
 --- Builds the reverse lookup map for resources to mods
 ---@return table<string, string> resourceOwners
 ---@return table<string, string> modNames
 function DependencyScanner:_BuildReverseLookup()
-    local resourceOwners, modNames = {}, {}
+    ---@type table<string, string>
+    local resourceOwners = {}
+    ---@type table<string, string>
+    local modNames = {}
     local modManager = Ext.Mod.GetModManager()
 
     for _, mod in pairs(modManager.AvailableMods) do
         if ModValidation:IsModRelevant(mod) then
             local modUUID = mod.Info.ModuleUUID
             modNames[modUUID] = mod.Info.Name
-
-            -- Scan all resource types for this mod
-            for _, resourceType in ipairs(ResourceHelper.ResourceTypes) do
-                local resources = Ext.StaticData.GetByModId(resourceType, modUUID)
-                if resources then
-                    for _, resourceUUID in pairs(resources) do
-                        resourceOwners[resourceUUID] = modUUID
-                    end
-                end
-            end
+            addModResources(resourceOwners, modUUID)
         end
     end
 
@@ -50,42 +64,39 @@ end
 
 --- Scans a character's appearance data for mod dependencies
 ---@param ccaData CharacterCreationAppearance
----@return table[]
+---@return ModDependency[]
 function DependencyScanner:GetDependencies(ccaData)
+    ---@type table<string, DependencyResource[]>
     local dependencies = {} -- Map<ModUUID, DependencyResource[]>
 
     local function checkResource(uuid)
         if not uuid or uuid == "" or uuid == Constants.NULL_UUID then return end
 
         -- Publish both maps only after the full scan succeeds so a failed scan can retry.
-        if not resourceToModMap then
+        if not resourceToModMap or not modUUIDToNameMap then
             resourceToModMap, modUUIDToNameMap = self:_BuildReverseLookup()
         end
 
-        local modUUID = resourceToModMap[uuid]
-        if modUUID then
-            if not dependencies[modUUID] then
-                dependencies[modUUID] = {}
-            end
+        local modUUID = resourceToModMap and resourceToModMap[uuid]
+        if not modUUID then return end
 
-            -- Avoid duplicates
-            local exists = false
-            for _, res in ipairs(dependencies[modUUID]) do
-                if res.ResourceUUID == uuid then
-                    exists = true
-                    break
-                end
-            end
-
-            if not exists then
-                local name, slot = self:GetResourceDetails(uuid)
-                table.insert(dependencies[modUUID], {
-                    DisplayName = name,
-                    ResourceUUID = uuid,
-                    SlotName = slot
-                })
-            end
+        local resources = dependencies[modUUID]
+        if not resources then
+            resources = {}
+            dependencies[modUUID] = resources
         end
+
+        -- Avoid duplicates
+        for _, res in ipairs(resources) do
+            if res.ResourceUUID == uuid then return end
+        end
+
+        local name, slot = self:GetResourceDetails(uuid)
+        table.insert(resources, {
+            DisplayName = name,
+            ResourceUUID = uuid,
+            SlotName = slot,
+        })
     end
 
     -- Scan Visuals
@@ -110,13 +121,16 @@ function DependencyScanner:GetDependencies(ccaData)
     checkResource(ccaData.SkinColor)
 
     -- Convert map to array with new structure
+    ---@type ModDependency[]
     local result = {}
+    local modNames = modUUIDToNameMap or {}
     for modUUID, resources in pairs(dependencies) do
-        local modName = modUUIDToNameMap[modUUID] or "Unknown"
+        local modName = modNames[modUUID] or "Unknown"
+        ---@type ModDependency
         local entry = {}
         entry[modUUID] = {
             ModName = modName,
-            Resources = resources
+            Resources = resources,
         }
         table.insert(result, entry)
     end

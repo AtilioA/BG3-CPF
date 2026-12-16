@@ -1,20 +1,26 @@
 PresetApplication = {}
 
+---@param target any[]
+---@param values any[]|nil
 local function appendAll(target, values)
-    if not values then
-        return
-    end
+    if not values then return end
 
     for _, value in ipairs(values) do
         table.insert(target, value)
     end
 end
 
+---@param preset Preset
+---@return string[]
 local function collectAppliedAttributes(preset)
     local appliedAttributes = {}
 
     if preset and preset.Data and preset.Data.CCAppearance then
-        for key, _ in pairs(preset.Data.CCAppearance) do
+        local rawAppearance = preset.Data.CCAppearance
+        ---@cast rawAppearance any
+        ---@type table<string, any>
+        local appearance = rawAppearance
+        for key in pairs(appearance) do
             table.insert(appliedAttributes, key)
         end
     end
@@ -23,9 +29,7 @@ local function collectAppliedAttributes(preset)
 end
 
 local function getCharacterName(entity)
-    if not entity or not entity.DisplayName or not entity.DisplayName.NameKey then
-        return "Unknown"
-    end
+    if not entity or not entity.DisplayName or not entity.DisplayName.NameKey then return "Unknown" end
 
     return Ext.Loca.GetTranslatedString(entity.DisplayName.NameKey.Handle.Handle)
 end
@@ -71,10 +75,10 @@ function PresetApplication.Apply(entityUuid, preset, options)
         })
     end
 
+    ---@cast preset Preset
+
     local warnings = {}
-    if options.collectWarnings then
-        appendAll(warnings, Preset.GetWarnings(preset))
-    end
+    if options.collectWarnings then appendAll(warnings, Preset.GetWarnings(preset)) end
 
     local missingMods = {}
     if options.checkAvailability then
@@ -100,9 +104,7 @@ function PresetApplication.Apply(entityUuid, preset, options)
 
     CCA.ApplyPresetData(entity, preset.Data, options.applyStats)
 
-    if options.applyStats then
-        CCStatsApplier.ApplyToEntity(entity, preset.Data.CCStats)
-    end
+    if options.applyStats then CCStatsApplier.ApplyToEntity(entity, preset.Data.CCStats) end
 
     entity:Replicate("CharacterCreationAppearance")
     entity:Replicate("CharacterCreationStats")
@@ -111,14 +113,11 @@ function PresetApplication.Apply(entityUuid, preset, options)
     local charName = getCharacterName(entity)
 
     if options.logSuccess then
-        CPFPrint(1, string.format("Applied preset '%s' by %s to character %s",
-            preset.Name,
-            preset.Author,
-            charName))
+        CPFPrint(1, string.format("Applied preset '%s' by %s to character %s", preset.Name, preset.Author, charName))
     end
 
     if options.autoEnterMirror then
-        CPFPrint(1, "Auto-entering mirror for " .. charName)
+        CPFPrint(1, "Auto-entering mirror for %s", charName)
         Osi.StartChangeAppearance(entityUuid)
     end
 

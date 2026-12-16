@@ -7,13 +7,9 @@ function RequestUserInfo(options)
     -- Send request to server
     NetChannels.RequestUserInfo:RequestToServer({}, function(response)
         if response.Status == "success" then
-            if options.OnSuccess then
-                options.OnSuccess(response)
-            end
+            if options.OnSuccess then options.OnSuccess(response) end
         else
-            if options.OnFailure then
-                options.OnFailure(response)
-            end
+            if options.OnFailure then options.OnFailure(response) end
         end
     end)
 

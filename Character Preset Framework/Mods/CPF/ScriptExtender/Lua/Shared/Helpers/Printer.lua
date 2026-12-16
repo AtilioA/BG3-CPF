@@ -1,42 +1,51 @@
-CPFPrinter = Printer:New { Prefix = "Character Preset Framework", ApplyColor = true, DebugLevel = MCM.Get("debug_level") }
+CPFPrinter =
+    Printer:New({ Prefix = "Character Preset Framework", ApplyColor = true, DebugLevel = MCM.Get("debug_level") })
 
 -- Update the Printer debug level when the setting is changed, since the value is only used during the object's creation
-Ext.ModEvents.BG3MCM['MCM_Setting_Saved']:Subscribe(function(payload)
-    if not payload or payload.modUUID ~= ModuleUUID or not payload.settingId then
-        return
-    end
+Ext.ModEvents.BG3MCM["MCM_Setting_Saved"]:Subscribe(function(payload)
+    if not payload or payload.modUUID ~= ModuleUUID or not payload.settingId then return end
 
     if payload.settingId == "debug_level" then
-        CPFDebug(0, "Setting debug level to " .. payload.value)
+        CPFDebug(0, "Setting debug level to %s", payload.value)
         CPFPrinter.DebugLevel = payload.value
     end
 end)
 
+---@param debugLevel integer
+---@param ... any
 function CPFPrint(debugLevel, ...)
     CPFPrinter:SetFontColor(0, 255, 255)
     CPFPrinter:Print(debugLevel, ...)
 end
 
+---@param debugLevel integer
+---@param ... any
 function CPFTest(debugLevel, ...)
     CPFPrinter:SetFontColor(100, 200, 150)
     CPFPrinter:PrintTest(debugLevel, ...)
 end
 
+---@param debugLevel integer
+---@param ... any
 function CPFDebug(debugLevel, ...)
     CPFPrinter:SetFontColor(200, 200, 0)
     CPFPrinter:PrintDebug(debugLevel, ...)
 end
 
+---@param debugLevel integer
+---@param ... any
 function CPFWarn(debugLevel, ...)
     CPFPrinter:SetFontColor(255, 100, 50)
     CPFPrinter:PrintWarning(debugLevel, ...)
 end
 
+---@param ... any
 function CPFDump(...)
     CPFPrinter:SetFontColor(190, 150, 225)
     CPFPrinter:Dump(...)
 end
 
+---@param ... any
 function CPFDumpArray(...)
     CPFPrinter:DumpArray(...)
 end
@@ -66,9 +75,7 @@ local function _extractStaticName(data)
     local candidates = { "Name", "SlotName", "DisplayName" }
     for _, k in ipairs(candidates) do
         local v = UserData.Get(data, k)
-        if type(v) == "string" and v ~= "" then
-            return v
-        end
+        if type(v) == "string" and v ~= "" then return v end
     end
     return nil
 end
@@ -78,10 +85,9 @@ end
 ---@return table|nil
 local function _tryStaticData(guid, typeName)
     if not guid or guid == "" then return nil end
+    -- Ext.StaticData.Get may raise when the resource type or GUID is unknown.
     local ok, result = pcall(Ext.StaticData.Get, guid, typeName)
-    if ok and result ~= nil then
-        return result
-    end
+    if ok and result ~= nil then return result end
     return nil
 end
 
@@ -89,9 +95,7 @@ end
 ---@param typeName string
 ---@return table
 local function _formatResolvedGuid(guid, typeName)
-    if not guid or guid == "" then
-        return {}
-    end
+    if not guid or guid == "" then return {} end
     local data = _tryStaticData(guid, typeName)
     local name = _extractStaticName(data)
     if not name then name = "Unknown" end
@@ -106,9 +110,7 @@ end
 ---@param setting CharacterCreationAppearanceMaterialSetting|table|nil
 ---@return table
 local function _summarizeMaterialSetting(setting)
-    if not setting then
-        return { Error = "Material setting is nil" }
-    end
+    if not setting then return { Error = "Material setting is nil" } end
     return {
         Material = _formatResolvedGuid(setting.Material, CCA_RES_TYPES.AppearanceMaterial),
         Color = tostring(setting.Color or ""),
@@ -119,7 +121,7 @@ local function _summarizeMaterialSetting(setting)
 end
 
 ---@param debugLevel integer
----@param safeCCA CharacterCreationAppearanceComponent|table|nil
+---@param cca CharacterCreationAppearanceComponent|table|nil
 ---@param options table|nil @optional flags: { includeDeepStatic:boolean }
 ---@return nil
 function DumpCCA(debugLevel, cca, options)
@@ -129,12 +131,14 @@ function DumpCCA(debugLevel, cca, options)
     end
 
     -- TODO: move this
-    if debugLevel > CPFPrinter.DebugLevel then
-        return
-    end
+    if debugLevel > CPFPrinter.DebugLevel then return end
 
     -- Allows safely accessing CCA userdata properties without errors
     local safeCCA = UserData.Safe(cca)
+
+    ---@type string|nil
+    local icon = nil
+    if safeCCA.Icon then icon = "<ScratchBuffer>" end
 
     ---@type table
     local summary = {
@@ -147,7 +151,7 @@ function DumpCCA(debugLevel, cca, options)
         AdditionalChoices = {},
         Visuals = {},
         Elements = {},
-        Icon = safeCCA.Icon and "<ScratchBuffer>" or nil,
+        Icon = icon,
     }
 
     -- AdditionalChoices (map indices to names)
@@ -157,8 +161,10 @@ function DumpCCA(debugLevel, cca, options)
     summary.Elements = CCAEnums.MapElements(safeCCA.Elements)
 
     -- Visuals
-    if safeCCA.Visuals then
-        for _, v in ipairs(safeCCA.Visuals) do
+    ---@type table<integer, string>|nil
+    local visuals = safeCCA.Visuals
+    if visuals then
+        for _, v in ipairs(visuals) do
             table.insert(summary.Visuals, _formatResolvedGuid(v, CCA_RES_TYPES.AppearanceVisual))
         end
     end

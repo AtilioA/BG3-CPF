@@ -1,21 +1,36 @@
+---@type State
 local State = Ext.Require("Client/UI/State.lua")
+---@type MessageBox
 local MessageBox = Ext.Require("Client/UI/Components/MessageBox.lua")
+---@type PresetInspector
 local PresetInspector = Ext.Require("Shared/Presets/PresetInspector.lua")
+---@type PresetCompatibility
 local PresetCompatibility = Ext.Require("Shared/Validation/PresetCompatibility.lua")
+---@type ResourceHelper
 local ResourceHelper = Ext.Require("Shared/Helpers/ResourceHelper.lua")
 
+---@class CompatibilityInfo
+---@field Warnings string[]
+---@field ConfirmationKey string
+---@field AllMods ModDepInfo[]
+---@field MissingMods string[]
+
+---@class ViewModeHelpers
 local ViewModeHelpers = {}
 
 -- Configuration
+---@type { key: "Visuals"|"EyeColor"|"HairColor"|"SkinColor"|"Elements", locaKey: string }[]
 local ATTRIBUTE_KEYS = {
-    { key = "Visuals",   locaKey = "UI_HEADER_VISUALS" },
-    { key = "EyeColor",  locaKey = "RESOURCE_EYE_COLOUR" },
+    { key = "Visuals", locaKey = "UI_HEADER_VISUALS" },
+    { key = "EyeColor", locaKey = "RESOURCE_EYE_COLOUR" },
     { key = "HairColor", locaKey = "RESOURCE_HAIR_COLOUR" },
     { key = "SkinColor", locaKey = "RESOURCE_SKIN_COLOR" },
-    { key = "Elements",  locaKey = "RESOURCE_MATERIAL_OVERRIDE" },
+    { key = "Elements", locaKey = "RESOURCE_MATERIAL_OVERRIDE" },
 }
 
 -- Format mod resources with filtering
+---@param resources ModResource[]|nil
+---@return string
 local function _FormatModResources(resources)
     if not resources then return "" end
 
@@ -28,26 +43,27 @@ local function _FormatModResources(resources)
 end
 
 -- Format single mod line
+---@param mod ModDepInfo
+---@return string|nil
 local function _FormatModLine(mod)
     local resourcesText = _FormatModResources(mod.Resources)
     if resourcesText == "" then return nil end
     resourcesText = ResourceHelper:CleanDisplayName(resourcesText)
 
-    local prefix = mod.IsLoaded and "" or Loca.Get(Loca.Keys.UI_MISSING_MOD) .. " "
+    local prefix = ""
+    if not mod.IsLoaded then prefix = Loca.Get(Loca.Keys.UI_MISSING_MOD) .. " " end
     return string.format("%s%s: %s", prefix, mod.Name, resourcesText)
 end
 
 -- Collect all warnings
+---@param compatibilityInfo CompatibilityInfo
+---@return string[]
 local function _CollectWarnings(compatibilityInfo)
     local allWarnings = {}
 
     for _, mod in ipairs(compatibilityInfo.AllMods) do
         if not mod.IsLoaded then
-            table.insert(allWarnings, Loca.Format(
-                Loca.Keys.UI_WARN_MISSING_MOD,
-                mod.Name,
-                mod.UUID
-            ))
+            table.insert(allWarnings, Loca.Format(Loca.Keys.UI_WARN_MISSING_MOD, mod.Name, mod.UUID))
         end
     end
 
@@ -59,6 +75,9 @@ local function _CollectWarnings(compatibilityInfo)
 end
 
 -- Show apply confirmation
+---@param group ExtuiGroup
+---@param record PresetRecord
+---@param compatibilityInfo CompatibilityInfo
 local function _ShowApplyConfirmation(group, record, compatibilityInfo)
     local warnings = _CollectWarnings(compatibilityInfo)
     if #warnings == 0 then
@@ -66,17 +85,12 @@ local function _ShowApplyConfirmation(group, record, compatibilityInfo)
         return
     end
 
-    local msg = Loca.Format(
-        compatibilityInfo.ConfirmationKey,
-        table.concat(warnings, "\n- ")
-    )
+    local msg = Loca.Format(compatibilityInfo.ConfirmationKey, table.concat(warnings, "\n- "))
 
-    MessageBox:Create(
-        Loca.Get(Loca.Keys.UI_TITLE_COMPATIBILITY_WARNING),
-        msg,
-        MessageBoxMode.YesNo
-    )
-        :SetYesCallback(function() State:ApplyPreset(record) end)
+    MessageBox:Create(Loca.Get(Loca.Keys.UI_TITLE_COMPATIBILITY_WARNING), msg, MessageBoxMode.YesNo)
+        :SetYesCallback(function()
+            State:ApplyPreset(record)
+        end)
         :Show(group)
 end
 
@@ -89,11 +103,15 @@ local function _ShowDeleteConfirmation(group, record)
         Loca.Format(Loca.Keys.UI_MSG_DELETE_PRESET_CONFIRM, record.preset.Name),
         MessageBoxMode.YesNo
     )
-        :SetYesCallback(function() State:DeletePreset(record) end)
+        :SetYesCallback(function()
+            State:DeletePreset(record)
+        end)
         :Show(group)
 end
 
 -- Create disabled apply button for CC
+---@param group ExtuiGroup
+---@return ExtuiButton
 local function _CreateDisabledApplyButton(group)
     local ccWarning = group:AddText(Loca.Get(Loca.Keys.UI_WARN_CC_RESTRICTION))
     ccWarning:SetColor("Text", UIColors.COLOR_RED)
@@ -110,6 +128,10 @@ local function _CreateDisabledApplyButton(group)
 end
 
 -- Create active apply button
+---@param group ExtuiGroup
+---@param record PresetRecord
+---@param compatibilityInfo CompatibilityInfo
+---@return ExtuiButton
 local function _CreateApplyButton(group, record, compatibilityInfo)
     local btnApply = group:AddButton(Loca.Get(Loca.Keys.UI_BUTTON_APPLY))
     btnApply:SetColor("Button", UIColors.COLOR_GREEN)
@@ -120,12 +142,17 @@ local function _CreateApplyButton(group, record, compatibilityInfo)
 end
 
 -- Render inspected value
+---@param attrChild ExtuiTreeParent
+---@param label string
+---@param inspected table|string
 local function _RenderInspectedValue(attrChild, label, inspected)
     if type(inspected) == "table" then
         if #inspected > 0 then
             local labelText = attrChild:AddText(label .. ":")
             labelText.TextWrapPos = 0
-            for _, line in ipairs(inspected) do
+            for _, line in
+                ipairs(inspected --[[@as string[] ]])
+            do
                 local lineText = attrChild:AddText("  - " .. line)
                 lineText.TextWrapPos = 0
             end
@@ -138,6 +165,8 @@ local function _RenderInspectedValue(attrChild, label, inspected)
     end
 end
 
+---@param preset Preset
+---@return CompatibilityInfo
 function ViewModeHelpers.GetCompatibilityInfo(preset)
     local warnings = {}
     local allMods = {}
@@ -165,15 +194,18 @@ function ViewModeHelpers.GetCompatibilityInfo(preset)
     }
 end
 
+---@param group ExtuiGroup
+---@param record PresetRecord
 function ViewModeHelpers.RenderHeader(group, record)
     if not record or not record.preset then
-        return CPFWarn(0, "ViewModeHelpers.RenderHeader: record or record.preset is nil")
+        CPFWarn(0, "ViewModeHelpers.RenderHeader: record or record.preset is nil")
+        return
     end
 
     local preset = record.preset
     local nameText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_NAME_VALUE, preset.Name or "Unknown"))
     nameText.TextWrapPos = 0
-    if record.indexData and record.indexData.source and string.lower(record.indexData.source) ~= 'user' then
+    if record.indexData and record.indexData.source and string.lower(record.indexData.source) ~= "user" then
         local sourceText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_SOURCE_VALUE, record.indexData.source))
         sourceText.TextWrapPos = 0
     end
@@ -190,6 +222,8 @@ function ViewModeHelpers.RenderHeader(group, record)
     group:AddSeparator()
 end
 
+---@param group ExtuiGroup
+---@param record PresetRecord
 local function _RenderEditor(group, record)
     if not PresetManager.CanEditUserPreset(record) then return end
 
@@ -217,7 +251,9 @@ local function _RenderEditor(group, record)
         local key = Loca.Keys.UI_MSG_EDIT_PRESET_CONFIRM
         if replace.Checked then key = Loca.Keys.UI_MSG_OVERWRITE_PRESET_CONFIRM end
         MessageBox:Create(title, Loca.Format(key, original.Name), MessageBoxMode.YesNo)
-            :SetYesCallback(function() State:SavePresetEdit(record, original, draft) end)
+            :SetYesCallback(function()
+                State:SavePresetEdit(record, original, draft)
+            end)
             :Show(editor)
     end
 
@@ -225,13 +261,19 @@ local function _RenderEditor(group, record)
     cancel.SameLine = true
     cancel.OnClick = reset
 end
-
+---@param group ExtuiGroup
+---@param record PresetRecord
+---@param compatibilityInfo CompatibilityInfo
 function ViewModeHelpers.RenderActions(group, record, compatibilityInfo)
     -- Disable button in CC
     local isInCC = CCA.IsInCC() and not Ext.Debug.IsDeveloperMode()
-    local btnApply = isInCC
-        and _CreateDisabledApplyButton(group)
-        or _CreateApplyButton(group, record, compatibilityInfo)
+    ---@type ExtuiButton
+    local btnApply
+    if isInCC then
+        btnApply = _CreateDisabledApplyButton(group)
+    else
+        btnApply = _CreateApplyButton(group, record, compatibilityInfo)
+    end
 
     btnApply.SameLine = false
 
@@ -275,6 +317,8 @@ function ViewModeHelpers.RenderActions(group, record, compatibilityInfo)
     group:AddSeparator()
 end
 
+---@param group ExtuiGroup
+---@param compatibilityInfo CompatibilityInfo
 function ViewModeHelpers.RenderModList(group, compatibilityInfo)
     local allMods = compatibilityInfo.AllMods
     if #allMods == 0 then return end
@@ -282,36 +326,31 @@ function ViewModeHelpers.RenderModList(group, compatibilityInfo)
     local modLines = {}
     for _, mod in ipairs(allMods) do
         local line = _FormatModLine(mod)
-        if line then
-            table.insert(modLines, line)
-        end
+        if line then table.insert(modLines, line) end
     end
 
     if #modLines == 0 then return end
 
-    local modsText = group:AddBulletText(Loca.Format(
-        Loca.Keys.UI_HEADER_MODS_USED,
-        table.concat(modLines, "\n")
-    ))
+    local modsText = group:AddBulletText(Loca.Format(Loca.Keys.UI_HEADER_MODS_USED, table.concat(modLines, "\n")))
     modsText.TextWrapPos = -1
 
-    if #compatibilityInfo.MissingMods > 0 then
-        modsText:SetColor("Text", UIColors.COLOR_RED)
-    end
+    if #compatibilityInfo.MissingMods > 0 then modsText:SetColor("Text", UIColors.COLOR_RED) end
 end
 
+---@param group ExtuiGroup
+---@param compatibilityInfo CompatibilityInfo
 function ViewModeHelpers.RenderWarnings(group, compatibilityInfo)
     local warnings = compatibilityInfo.Warnings
     if #warnings == 0 then return end
 
-    local compatibilityWarning = group:AddBulletText(Loca.Format(
-        Loca.Keys.UI_HEADER_COMPATIBILITY_WARNINGS,
-        table.concat(warnings, "\n")
-    ))
+    local compatibilityWarning =
+        group:AddBulletText(Loca.Format(Loca.Keys.UI_HEADER_COMPATIBILITY_WARNINGS, table.concat(warnings, "\n")))
     compatibilityWarning:SetColor("Text", UIColors.COLOR_ORANGE)
     compatibilityWarning.TextWrapPos = -1
 end
 
+---@param group ExtuiGroup
+---@param preset Preset
 function ViewModeHelpers.RenderAttributes(group, preset)
     local attrChild = group:AddChildWindow("AttributesView")
     local appearanceData = preset.Data and preset.Data.CCAppearance
@@ -322,15 +361,14 @@ function ViewModeHelpers.RenderAttributes(group, preset)
         return
     end
 
+    local appearanceTable = appearanceData --[[@as table<string, any>]]
     for _, config in ipairs(ATTRIBUTE_KEYS) do
-        local value = appearanceData[config.key]
+        local value = appearanceTable[config.key]
         if value then
             local inspected = PresetInspector:Inspect(config.key, value)
             if inspected then
                 local label = Loca.Get(Loca.Keys[config.locaKey])
-                if label == "[NO LOCA " .. tostring(Loca.Keys[config.locaKey]) .. "]" then
-                    label = config.key
-                end
+                if label == "[NO LOCA " .. tostring(Loca.Keys[config.locaKey]) .. "]" then label = config.key end
                 _RenderInspectedValue(attrChild, label, inspected)
             end
         end

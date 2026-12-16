@@ -24,6 +24,24 @@
     SOFTWARE.
 ]]
 
+local LIMIT_ARRAY_ELEMENTS = 3
+local DEFAULT_FONT_COLOR = 192
+local DEFAULT_BACKGROUND_COLOR = 12
+local MAX_DUMP_DEPTH = 64
+
+local machine = "C"
+if Ext.IsServer() then machine = "S" end
+
+---@param debugLevel any
+---@return number
+local function resolveDebugLevel(debugLevel)
+    if debugLevel then
+        local parsed = tonumber(debugLevel)
+        if parsed then return parsed end
+    end
+    return 0
+end
+
 ---@class Printer: MetaClass
 ---@field Authorship string
 ---@field Prefix string
@@ -41,15 +59,15 @@
 Printer = _Class:Create("Printer", nil, {
     Authorship = "Volitio's",
     Prefix = "Printer",
-    Machine = Ext.IsServer() and "S" or "C",
+    Machine = machine,
     Beautify = true,
     StringifyInternalTypes = true,
     IterateUserdata = true,
     AvoidRecursion = true,
-    LimitArrayElements = 3,
+    LimitArrayElements = LIMIT_ARRAY_ELEMENTS,
     LimitDepth = 1,
-    FontColor = { 192, 192, 192 },
-    BackgroundColor = { 12, 12, 12 },
+    FontColor = { DEFAULT_FONT_COLOR, DEFAULT_FONT_COLOR, DEFAULT_FONT_COLOR },
+    BackgroundColor = { DEFAULT_BACKGROUND_COLOR, DEFAULT_BACKGROUND_COLOR, DEFAULT_BACKGROUND_COLOR },
     ApplyColor = false,
     DebugLevel = 0,
 })
@@ -77,7 +95,7 @@ end
 function Printer:Colorize(text, fontColor, backgroundColor)
     local fr, fg, fb = table.unpack(fontColor or self.FontColor)
     local br, bg, bb = table.unpack(backgroundColor or self.BackgroundColor)
-    return string.format("\x1b[38;2;%s;%s;%s;48;2;%s;%s;%sm%s", fr, fg, fb, br, bg, bb, text)
+    return string.format("\27[38;2;%s;%s;%s;48;2;%s;%s;%sm%s", fr, fg, fb, br, bg, bb, text)
 end
 
 function Printer:ToggleApplyColor()
@@ -85,9 +103,11 @@ function Printer:ToggleApplyColor()
     self:Print(0, "Applying Color: %s", self.ApplyColor)
 end
 
----@vararg any
+---@param debugLevel any
+---@param ... any
 function Printer:Print(debugLevel, ...)
-    if self.DebugLevel >= (debugLevel and tonumber(debugLevel) or 0) then
+    if self.DebugLevel >= resolveDebugLevel(debugLevel) then
+        ---@type string
         local s
         if self.DebugLevel > 0 then
             s = string.format("[%s][D%s][%s]: ", self.Prefix, debugLevel, self.Machine)
@@ -95,10 +115,9 @@ function Printer:Print(debugLevel, ...)
             s = string.format("[%s][%s]: ", self.Prefix, self.Machine)
         end
 
-        if self.ApplyColor then
-            s = self:Colorize(s)
-        end
+        if self.ApplyColor then s = self:Colorize(s) end
 
+        ---@type string
         local f
         if #{ ... } <= 1 then
             f = tostring(...)
@@ -110,19 +129,16 @@ function Printer:Print(debugLevel, ...)
     end
 end
 
+---@param debugLevel any
+---@param ... any
 function Printer:PrintTest(debugLevel, ...)
-    if self.DebugLevel >= (debugLevel and tonumber(debugLevel) or 0) then
-        local s
-        if self.DebugLevel > 1 then
-            s = string.format("[%s][%s%s][%s]: ", self.Prefix, "TEST-", debugLevel, self.Machine)
-        else
-            s = string.format("[%s][%s%s][%s]: ", self.Prefix, "TEST-", debugLevel, self.Machine)
-        end
+    if self.DebugLevel >= resolveDebugLevel(debugLevel) then
+        ---@type string
+        local s = string.format("[%s][%s%s][%s]: ", self.Prefix, "TEST-", debugLevel, self.Machine)
 
-        if self.ApplyColor then
-            s = self:Colorize(s)
-        end
+        if self.ApplyColor then s = self:Colorize(s) end
 
+        ---@type string
         local f
         if #{ ... } <= 1 then
             f = tostring(...)
@@ -134,19 +150,16 @@ function Printer:PrintTest(debugLevel, ...)
     end
 end
 
+---@param debugLevel any
+---@param ... any
 function Printer:PrintWarning(debugLevel, ...)
-    if self.DebugLevel >= (debugLevel and tonumber(debugLevel) or 0) then
-        local s
-        if self.DebugLevel > 1 then
-            s = string.format("[%s][%s][%s]: ", self.Prefix, "WARN", self.Machine)
-        else
-            s = string.format("[%s][%s][%s]: ", self.Prefix, "WARN", self.Machine)
-        end
+    if self.DebugLevel >= resolveDebugLevel(debugLevel) then
+        ---@type string
+        local s = string.format("[%s][%s][%s]: ", self.Prefix, "WARN", self.Machine)
 
-        if self.ApplyColor then
-            s = self:Colorize(s)
-        end
+        if self.ApplyColor then s = self:Colorize(s) end
 
+        ---@type string
         local f
         if #{ ... } <= 1 then
             f = tostring(...)
@@ -158,19 +171,16 @@ function Printer:PrintWarning(debugLevel, ...)
     end
 end
 
+---@param debugLevel any
+---@param ... any
 function Printer:PrintDeprecation(debugLevel, ...)
-    if self.DebugLevel >= (debugLevel and tonumber(debugLevel) or 0) then
-        local s
-        if self.DebugLevel > 1 then
-            s = string.format("[%s][%s][%s]: ", self.Prefix, "DEPRECATION", self.Machine)
-        else
-            s = string.format("[%s][%s][%s]: ", self.Prefix, "DEPRECATION", self.Machine)
-        end
+    if self.DebugLevel >= resolveDebugLevel(debugLevel) then
+        ---@type string
+        local s = string.format("[%s][%s][%s]: ", self.Prefix, "DEPRECATION", self.Machine)
 
-        if self.ApplyColor then
-            s = self:Colorize(s)
-        end
+        if self.ApplyColor then s = self:Colorize(s) end
 
+        ---@type string
         local f
         if #{ ... } <= 1 then
             f = tostring(...)
@@ -182,19 +192,16 @@ function Printer:PrintDeprecation(debugLevel, ...)
     end
 end
 
+---@param debugLevel any
+---@param ... any
 function Printer:PrintDebug(debugLevel, ...)
-    if self.DebugLevel >= (debugLevel and tonumber(debugLevel) or 0) then
-        local s
-        if self.DebugLevel > 1 then
-            s = string.format("[%s][%s%s][%s]: ", self.Prefix, "DEBUG-", debugLevel, self.Machine)
-        else
-            s = string.format("[%s][%s%s][%s]: ", self.Prefix, "DEBUG-", debugLevel, self.Machine)
-        end
+    if self.DebugLevel >= resolveDebugLevel(debugLevel) then
+        ---@type string
+        local s = string.format("[%s][%s%s][%s]: ", self.Prefix, "DEBUG-", debugLevel, self.Machine)
 
-        if self.ApplyColor then
-            s = self:Colorize(s)
-        end
+        if self.ApplyColor then s = self:Colorize(s) end
 
+        ---@type string
         local f
         if #{ ... } <= 1 then
             f = tostring(...)
@@ -210,16 +217,13 @@ function Printer:Dump(info, useOptions, includeTime)
     if self.DebugLevel > 0 then
         local s = string.format("[%s][%s][%s]: ", self.Prefix, "DUMP", self.Machine)
 
-        if self.ApplyColor then
-            s = self:Colorize(s)
-        end
+        if self.ApplyColor then s = self:Colorize(s) end
 
-        if includeTime == true then
-            s = string.format("%s: ", s)
-        end
+        if includeTime == true then s = string.format("%s: ", s) end
 
         s = s .. " "
 
+        ---@type string
         local infoString
         if useOptions == true then
             infoString = Ext.Json.Stringify(info, {
@@ -229,7 +233,7 @@ function Printer:Dump(info, useOptions, includeTime)
                 AvoidRecursion = self.AvoidRecursion,
                 LimitArrayElements = self.LimitArrayElements,
                 LimitDepth = self.LimitDepth,
-                MaxDepth = 64
+                MaxDepth = MAX_DUMP_DEPTH,
             })
         else
             infoString = Ext.DumpExport(info)
@@ -251,30 +255,38 @@ end
 
 --- VC printers
 
-VCPrinter = Printer:New { Prefix = "VolitionCabinet", ApplyColor = true }
+VCPrinter = Printer:New({ Prefix = "VolitionCabinet", ApplyColor = true })
+---@param ... any
 function VCPrint(...)
     VCPrinter:SetFontColor(0, 255, 255)
     VCPrinter:Print(...)
 end
 
+---@param ... any
 function VCTest(...)
     VCPrinter:SetFontColor(100, 200, 150)
     VCPrinter:PrintTest(...)
 end
 
+---@param ... any
 function VCDebug(...)
     VCPrinter:SetFontColor(200, 200, 0)
     VCPrinter:PrintDebug(...)
 end
 
+---@param ... any
 function VCWarn(...)
     VCPrinter:SetFontColor(200, 100, 50)
     VCPrinter:PrintWarning(...)
 end
 
+---@param ... any
 function VCDump(...)
     VCPrinter:SetFontColor(190, 150, 225)
     VCPrinter:Dump(...)
 end
 
-function VCDumpArray(...) VCPrinter:DumpArray(...) end
+---@param ... any
+function VCDumpArray(...)
+    VCPrinter:DumpArray(...)
+end

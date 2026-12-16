@@ -115,17 +115,6 @@
                         "NameHandle": "h05f31edd0b5442d9af969de18f1d5bf8df76"
                     }
                 }
-                // {
-                //     "Id": "mod_enabled",
-                //     "Name": "Enabled",
-                //     "Type": "checkbox",
-                //     "Default": true,
-                //     "Description": "Toggle the mod on/off without having to uninstall it.",
-                //     "Handles": {
-                //         "DescriptionHandle": "hac6189beeac24a319733a69e9153a24edffb",
-                //         "NameHandle": "hc116181043c04c168e06ff11fce144e24136"
-                //     }
-                // }
             ],
             "Handles": {
                 "NameHandle": "hfdc622c20e1b4b3aa1b1a9a6b0ea59ca46c2"

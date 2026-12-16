@@ -10,16 +10,14 @@ local function handleUserInfo(data, userId)
     local response = {
         Status = "success",
         UserName = "",
-        UserID = userId
+        UserID = userId,
     }
 
     -- Get user name
     local userName = Osi.GetUserName(userId)
-    if userName then
-        response.UserName = userName
-    end
+    if userName then response.UserName = userName end
 
-    CPFPrint(1, string.format("Returning user info: %s", response.UserName))
+    CPFPrint(1, "Returning user info: %s", response.UserName)
 
     return response
 end

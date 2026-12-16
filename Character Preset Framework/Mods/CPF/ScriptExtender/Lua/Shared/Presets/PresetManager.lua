@@ -4,6 +4,29 @@ PresetManager = {}
 
 local USER_SOURCE = "user"
 
+---@param preset Preset
+---@return boolean success
+---@return string? error
+---@return string? filename
+local function savePresetFileAndIndex(preset)
+    local success, err, filename = PresetFileManager:SaveUserPreset(preset)
+    if not success then return false, err end
+
+    if not filename then return false, "Failed to generate filename" end
+
+    CPFPrint(1, "Preset file saved successfully")
+
+    -- Update the index
+    success, err = PresetIndex.AddEntry(filename, preset._id, "User")
+    if not success then
+        CPFWarn(0, "Failed to update preset index: %s", tostring(err))
+        return false, "Failed to update preset index: " .. tostring(err)
+    end
+
+    CPFPrint(1, "Preset added to index successfully")
+    return true, nil, filename
+end
+
 --- Saves a user preset, registers it, and updates the index
 ---@param preset Preset The preset to save
 ---@return boolean success
@@ -12,46 +35,25 @@ local USER_SOURCE = "user"
 function PresetManager.SaveUserPreset(preset)
     CPFPrint(1, "PresetManager.SaveUserPreset called")
 
-    if not preset or not preset._id then
-        return false, "Invalid preset"
-    end
+    if not preset or not preset._id then return false, "Invalid preset" end
 
     -- Use PresetFileManager to save the file
-    if not PresetFileManager then
-        return false, "PresetFileManager not loaded"
-    end
+    if not PresetFileManager then return false, "PresetFileManager not loaded" end
 
-    local success, err, filename = PresetFileManager:SaveUserPreset(preset)
-    if not success then
-        return false, err
-    end
-
-    if not filename then
-        return false, "Failed to generate filename"
-    end
-
-    CPFPrint(1, "Preset file saved successfully")
-
-    -- Update the index
-    success, err = PresetIndex.AddEntry(filename, preset._id, "User")
-    if not success then
-        CPFWarn(0, "Failed to update preset index: " .. tostring(err))
-        return false, "Failed to update preset index: " .. tostring(err)
-    end
-
-    CPFPrint(1, "Preset added to index successfully")
+    local success, err, filename = savePresetFileAndIndex(preset)
+    if not success then return false, err end
 
     -- Register in memory immediately
     local regSuccess, regErr = PresetRegistry.Register(preset)
     if not regSuccess then
-        CPFWarn(0, string.format("Warning when registering user preset in registry: %s", regErr))
+        CPFWarn(0, "Warning when registering user preset in registry: %s", regErr)
         return false, "Warning when registering preset in registry: " .. tostring(regErr)
     end
 
     -- Ensure index data is linked in registry
     PresetRegistry.UpdateIndexData(preset._id)
 
-    CPFPrint(1, string.format("User preset '%s' registered successfully", preset.Name))
+    CPFPrint(1, "User preset '%s' registered successfully", preset.Name)
     return true, nil, filename
 end
 
@@ -60,15 +62,23 @@ end
 ---@return boolean
 function PresetManager.CanEditUserPreset(record)
     local entry = record and record.indexData
-    return not Ext.IsServer() and Ext.Net.IsHost() and type(entry) == "table" and not entry.hidden
+    return not Ext.IsServer()
+        and Ext.Net.IsHost()
+        and type(entry) == "table"
+        and not entry.hidden
         and (not entry.modName or entry.modName == "")
-        and record.preset ~= nil and entry.presetId == record.preset._id
+        and record.preset ~= nil
+        and entry.presetId == record.preset._id
         and PresetRegistry.Get(entry.presetId) == record
-        and type(entry.source) == "string" and entry.source:lower() == USER_SOURCE
-        and type(entry.filename) == "string" and entry.filename:match("^CPF/preset_[%w_.%-]+%.json$") ~= nil
+        and type(entry.source) == "string"
+        and entry.source:lower() == USER_SOURCE
+        and type(entry.filename) == "string"
+        and entry.filename:match("^CPF/preset_[%w_.%-]+%.json$") ~= nil
 end
 
 -- The index can change while a confirmation is open. Neither the ID nor the file may be shared.
+---@param entry PresetIndexEntry
+---@return boolean
 local function matchesIndex(entry)
     local found = false
     for _, current in ipairs(PresetIndex.Load() or {}) do
@@ -76,8 +86,14 @@ local function matchesIndex(entry)
         local sameFile = type(current.filename) == "string"
             and current.filename:gsub("\\", "/"):lower() == entry.filename:lower()
         if current.presetId == entry.presetId or sameFile then
-            if found or current.presetId ~= entry.presetId or current.filename ~= entry.filename
-                or current.source ~= entry.source or current.modName ~= entry.modName or current.hidden then
+            if
+                found
+                or current.presetId ~= entry.presetId
+                or current.filename ~= entry.filename
+                or current.source ~= entry.source
+                or current.modName ~= entry.modName
+                or current.hidden
+            then
                 return false
             end
             found = true
@@ -130,15 +146,21 @@ end
 ---@return string? error
 ---@return string? fileToCheck Path to inspect if neither the new nor the old contents could be verified
 function PresetManager.UpdateUserPreset(record, original, edited)
-    if not PresetManager.CanEditUserPreset(record) or record.preset ~= original
-        or edited._id ~= original._id or not matchesIndex(record.indexData) then
+    local indexData = record.indexData
+    if
+        not PresetManager.CanEditUserPreset(record)
+        or record.preset ~= original
+        or edited._id ~= original._id
+        or not indexData
+        or not matchesIndex(indexData)
+    then
         return false, "Preset is no longer editable"
     end
 
     local json, err = Preset.Serialize(edited)
     if not json then return false, err end
 
-    local filename = record.indexData.filename
+    local filename = indexData.filename
     local expected = Preset.Serialize(original)
     local previous, verifyErr = verifyOriginal(filename, expected)
     if not previous then return false, verifyErr end
@@ -158,15 +180,11 @@ end
 ---@return string? error
 function PresetManager.ArchivePreset(presetId)
     local success, err = PresetIndex.ArchiveEntryByPresetId(presetId)
-    if not success then
-        return false, "Failed to archive preset in index: " .. tostring(err)
-    end
+    if not success then return false, "Failed to archive preset in index: " .. tostring(err) end
 
     -- Update the preset's index data in the registry
     success = PresetRegistry.UpdateIndexData(presetId)
-    if not success then
-        CPFWarn(1, "Failed to update preset index data for: " .. presetId)
-    end
+    if not success then CPFWarn(1, "Failed to update preset index data for: %s", presetId) end
 
     return true
 end
@@ -177,15 +195,11 @@ end
 ---@return string? error
 function PresetManager.UnarchivePreset(presetId)
     local success, err = PresetIndex.SetArchived(presetId, false)
-    if not success then
-        return false, "Failed to unarchive preset in index: " .. tostring(err)
-    end
+    if not success then return false, "Failed to unarchive preset in index: " .. tostring(err) end
 
     -- Update the preset's index data in the registry
     success = PresetRegistry.UpdateIndexData(presetId)
-    if not success then
-        CPFWarn(1, "Failed to update preset index data for: " .. presetId)
-    end
+    if not success then CPFWarn(1, "Failed to update preset index data for: %s", presetId) end
 
     return true
 end
@@ -196,23 +210,17 @@ end
 ---@return string? error
 function PresetManager.DeletePreset(presetId)
     local entry = PresetIndex.GetEntry(presetId)
-    if not entry then
-        return false, "Preset not found in index"
-    end
+    if not entry then return false, "Preset not found in index" end
 
     if string.lower(entry.source or "") ~= USER_SOURCE or not entry.filename or entry.filename == "" then
         return false, "Only user preset files can be deleted"
     end
 
     local success, err = PresetFileManager:ClearUserPresetFile(entry.filename)
-    if not success then
-        return false, err
-    end
+    if not success then return false, err end
 
     success, err = PresetIndex.DeleteEntryByPresetId(presetId)
-    if not success then
-        return false, "Failed to delete preset from index: " .. tostring(err)
-    end
+    if not success then return false, "Failed to delete preset from index: " .. tostring(err) end
 
     PresetRegistry.Unregister(presetId)
     return true

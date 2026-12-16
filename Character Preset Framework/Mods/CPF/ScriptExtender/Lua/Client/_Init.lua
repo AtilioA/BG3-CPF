@@ -1,4 +1,5 @@
-local MODVERSION = Ext.Mod.GetMod(ModuleUUID).Info.ModVersion
+local mod = Ext.Mod.GetMod(ModuleUUID)
+local MODVERSION = mod and mod.Info.ModVersion
 
 if MODVERSION == nil then
     CPFPrint(0, "Character Preset Framework loaded (version unknown)")

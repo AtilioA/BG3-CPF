@@ -1,5 +1,8 @@
+-- bg3-lint: allow-file BG3-UNLOADED-FILE -- Manual test helper disabled in NetChannels/_Init.lua.
 ---Dummy test logic for testing client-server communication
 ---Test function to simulate preset application request
+local TEST_REQUEST_DELAY_MS = 2000
+
 local function testRequestApplyPreset()
     CPFDebug(0, "Starting dummy test for RequestApplyPreset...")
 
@@ -8,9 +11,10 @@ local function testRequestApplyPreset()
     local player = _C()
     if player then
         characterUuid = player.Uuid.EntityUuid
-        CPFDebug(0, "Using host character UUID: " .. characterUuid)
+        CPFDebug(0, "Using host character UUID: %s", characterUuid)
     else
         CPFDebug(0, "No host character found")
+        return
     end
 
     -- Create dummy preset payload
@@ -26,10 +30,9 @@ local function testRequestApplyPreset()
             HairColor = "...",
             SecondEyeColor = "...",
             SkinColor = "...",
-            Visuals = {}
-        }
+            Visuals = {},
+        },
     }
-
 
     CPFDebug(0, "Created dummy preset payload:")
     CPFDump(dummyPreset)
@@ -47,7 +50,7 @@ local function testRequestApplyPreset()
             CPFDump(warnings)
             CPFDebug(0, "Full response:")
             CPFDump(response)
-        end
+        end,
     }
 
     CPFDebug(0, "Sending test request to server...")
@@ -67,7 +70,7 @@ local function initTestLogic()
     CPFDebug(0, "Running client-side tests...")
 
     -- Wait a bit more, then test preset application
-    Ext.Timer.WaitFor(2000, function()
+    Ext.Timer.WaitFor(TEST_REQUEST_DELAY_MS, function()
         testRequestApplyPreset()
     end) -- 2 second delay
 end

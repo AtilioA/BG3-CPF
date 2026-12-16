@@ -16,7 +16,9 @@ RequireFiles("Server/", {
     "NetChannels/_Init",
 })
 
-local MODVERSION = Ext.Mod.GetMod(ModuleUUID).Info.ModVersion
+local MODINFO = Ext.Mod.GetMod(ModuleUUID)
+local MODVERSION = nil
+if MODINFO then MODVERSION = MODINFO.Info.ModVersion end
 
 if MODVERSION == nil then
     CPFPrint(0, "Character Preset Framework loaded (version unknown)")
@@ -27,4 +29,4 @@ else
     CPFPrint(0, "Character Preset Framework version " .. versionNumber .. " loaded")
 end
 
-SubscribedEvents.SubscribeToEvents()
+SubscribedEvents:SubscribeToEvents()

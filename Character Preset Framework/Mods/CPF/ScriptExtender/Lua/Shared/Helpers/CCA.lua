@@ -5,10 +5,12 @@ CCA = {}
 
 --- Returns whether the client is currently in the Character Creation level
 ---@return boolean
+-- bg3-lint: allow BG3-MOVABLE -- Shared CCA.ExtractData calls it on both sides; returns false on server.
 function CCA.IsInCC()
     if Ext.IsServer() then return false end
     local level = _C().Level
-    return level and level.LevelName == "SYS_CC_I"
+    if not level then return false end
+    return level.LevelName == "SYS_CC_I"
 end
 
 --- Returns the CC Dummy entity if in CC
@@ -17,7 +19,7 @@ function CCA.GetCCDummy()
     if not CCA.IsInCC() then return nil end
     -- In CC, the dummy is usually the second entity with ClientCCDummyDefinition (?)
     -- This may not be correct but seems to work; might not work for multiplayer.
-    local entities = Ext.Entity.GetAllEntitiesWithComponent('ClientCCDummyDefinition')
+    local entities = Ext.Entity.GetAllEntitiesWithComponent("ClientCCDummyDefinition")
     return entities and entities[2]
 end
 
@@ -26,9 +28,7 @@ end
 ---@return boolean
 function CCA.HasDummy(entity)
     if not entity then return false end
-    if not entity.CCState then
-        return false
-    end
+    if not entity.CCState then return false end
     return entity.CCState.HasDummy
 end
 
@@ -56,19 +56,20 @@ function CCA.ExtractFromCC()
     }
 
     local appearance = nil
-    if def.Visual then
-        appearance = Table.deepcopy(def.Visual)
-    end
+    if def.Visual then appearance = Table.deepcopy(def.Visual) end
 
-    return {
+    local result = {
         CCStats = stats,
-        CCAppearance = appearance
+        CCAppearance = appearance,
     }
+    ---@cast result PresetData
+    return result
 end
 
 --- Extracts data from a Mirror Dummy
 ---@param entity EntityHandle
 ---@return PresetData|nil
+-- bg3-lint: allow BG3-MOVABLE -- Shared CCA.ExtractData calls it on both sides; guarded on server.
 function CCA.ExtractFromMirror(entity)
     if Ext.IsServer() then
         CPFWarn(1, "Trying to get dummy appearance on server!")
@@ -77,7 +78,7 @@ function CCA.ExtractFromMirror(entity)
 
     local dummy = DummyClient.GetDummyForEntity(entity)
     if not dummy or not dummy.ClientCCDummyDefinition then
-        CPFDebug(1, "CCA.ExtractFromMirror: No dummy found for entity " .. entity.Uuid.EntityUuid)
+        CPFDebug(1, "CCA.ExtractFromMirror: No dummy found for entity %s", entity.Uuid.EntityUuid)
         return nil
     end
 
@@ -91,18 +92,18 @@ function CCA.ExtractFromMirror(entity)
         BodyShape = def.BodyShape,
         BodyType = def.BodyType,
         Race = def.Race,
-        SubRace = def.Subrace or ""
+        SubRace = def.Subrace or "",
     }
 
     local appearance = nil
-    if def.Visual then
-        appearance = Table.deepcopy(def.Visual)
-    end
+    if def.Visual then appearance = Table.deepcopy(def.Visual) end
 
-    return {
+    local result = {
         CCStats = stats,
-        CCAppearance = appearance
+        CCAppearance = appearance,
     }
+    ---@cast result PresetData
+    return result
 end
 
 --- Extracts data from a regular Gameplay Entity
@@ -113,9 +114,7 @@ function CCA.ExtractFromEntity(entity, warnOnMissingStats)
     if not entity then return nil end
 
     local stats = entity.CharacterCreationStats
-    if not stats and warnOnMissingStats then
-        CPFWarn(1, "Entity has no CharacterCreationStats")
-    end
+    if not stats and warnOnMissingStats then CPFWarn(1, "Entity has no CharacterCreationStats") end
 
     local ccStats = nil
     if stats then
@@ -123,20 +122,20 @@ function CCA.ExtractFromEntity(entity, warnOnMissingStats)
             BodyShape = stats.BodyShape,
             BodyType = stats.BodyType,
             Race = stats.Race,
-            SubRace = stats.SubRace
+            SubRace = stats.SubRace,
         }
     end
 
     local appearance = entity.CharacterCreationAppearance
     local ccAppearance = nil
-    if appearance then
-        ccAppearance = Table.deepcopy(appearance)
-    end
+    if appearance then ccAppearance = Table.deepcopy(appearance) end
 
-    return {
+    local result = {
         CCStats = ccStats,
-        CCAppearance = ccAppearance
+        CCAppearance = ccAppearance,
     }
+    ---@cast result PresetData
+    return result
 end
 
 --- Resolves character creation stats for an entity.
@@ -144,18 +143,12 @@ end
 ---@param entity EntityHandle|nil
 ---@return CCStats|CharacterCreationStatsComponent|nil
 function CCA.ResolveCharacterStats(entity)
-    if not entity then
-        return nil
-    end
+    if not entity then return nil end
 
     local data = CCA.ExtractData(entity)
-    if data and data.CCStats then
-        return data.CCStats
-    end
+    if data and data.CCStats then return data.CCStats end
 
-    if entity.CharacterCreationStats then
-        return entity.CharacterCreationStats
-    end
+    if entity.CharacterCreationStats then return entity.CharacterCreationStats end
 
     return nil
 end
@@ -194,7 +187,7 @@ end
 --- @param applyStats boolean? Apply preset CCStats (race/body) to the entity. Photography-only; may break saves.
 --- @return nil
 function CCA.ApplyPresetData(charEntity, presetData, applyStats)
-    CPFPrint(2, "Applying preset data to character " .. VCLoca:GetDisplayName(charEntity))
+    CPFPrint(2, "Applying preset data to character %s", VCLoca:GetDisplayName(charEntity))
 
     if not presetData or not presetData.CCAppearance then
         CPFWarn(0, "CCA.ApplyPresetData: PresetData is missing CCAppearance")
@@ -203,13 +196,17 @@ function CCA.ApplyPresetData(charEntity, presetData, applyStats)
 
     local CCA = charEntity.CharacterCreationAppearance
     if CCA then
+        ---@type table<string, any>
         local copy = Table.deepcopy(presetData.CCAppearance)
+        ---@type table<any, any>
+        local ccaFields = CCA
         for k, v in pairs(copy) do
-            local success, err = pcall(function() CCA[k] = v end)
+            -- pcall: writing a missing or protected CCA field can error on userdata.
+            local success, err = pcall(function()
+                ccaFields[k] = v
+            end)
             -- TODO: Add missing fields to CCA somehow?
-            if not success then
-                CPFPrint(2, "Failed to set property " .. k .. " on CCA: " .. tostring(err))
-            end
+            if not success then CPFPrint(2, "Failed to set property %s on CCA: %s", k, tostring(err)) end
         end
     end
 
@@ -217,7 +214,7 @@ function CCA.ApplyPresetData(charEntity, presetData, applyStats)
     if Ext.IsServer() then
         NetChannels.ApplyCCAToClientDummy:Broadcast({
             PresetData = presetData,
-            ApplyStats = applyStats or false
+            ApplyStats = applyStats or false,
         })
         CPFPrint(2, "Sent preset data to client for dummy application")
     end

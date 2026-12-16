@@ -3,7 +3,7 @@ local MCMIntegration = Ext.Require("Client/UI/MCMIntegration.lua")
 local MessageBox = Ext.Require("Client/UI/Components/MessageBox.lua")
 
 RequireFiles("Client/UI/Styles/", {
-    "_Init"
+    "_Init",
 })
 
 -- Run preset discovery on client initialization

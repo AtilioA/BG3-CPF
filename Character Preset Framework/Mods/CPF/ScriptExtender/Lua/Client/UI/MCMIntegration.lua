@@ -17,17 +17,9 @@ function MCMIntegration.Initialize()
         PresetDiscovery:LoadPresets()
         State:RefreshPresets()
         if unarchived then
-            MCM.EventButton.ShowFeedback(
-                "unarchive_presets",
-                Loca.Get(Loca.Keys.MCM_MSG_UNARCHIVED_SUCCESS),
-                "success"
-            )
+            MCM.EventButton.ShowFeedback("unarchive_presets", Loca.Get(Loca.Keys.MCM_MSG_UNARCHIVED_SUCCESS), "success")
         else
-            MCM.EventButton.ShowFeedback(
-                "unarchive_presets",
-                Loca.Get(Loca.Keys.MCM_MSG_UNARCHIVED_FAILURE),
-                "error"
-            )
+            MCM.EventButton.ShowFeedback("unarchive_presets", Loca.Get(Loca.Keys.MCM_MSG_UNARCHIVED_FAILURE), "error")
         end
     end)
 
@@ -42,28 +34,22 @@ function MCMIntegration.Initialize()
                 "success"
             )
         else
-            MCM.EventButton.ShowFeedback(
-                "reset_presets_index",
-                Loca.Get(Loca.Keys.MCM_MSG_RESET_FAILURE),
-                "error"
-            )
+            MCM.EventButton.ShowFeedback("reset_presets_index", Loca.Get(Loca.Keys.MCM_MSG_RESET_FAILURE), "error")
         end
     end)
 
-    MCM.Keybinding.SetCallback('open_cpf', function()
-        MCM.OpenModPage(
-            Loca.Get(Loca.Keys.MCM_TAB_PRESET_MANAGER),
-            ModuleUUID,
-            true
-        )
+    MCM.Keybinding.SetCallback("open_cpf", function()
+        MCM.OpenModPage(Loca.Get(Loca.Keys.MCM_TAB_PRESET_MANAGER), ModuleUUID, true)
     end)
 end
 
 function MCMIntegration.Initialize_MCM_1_38()
     -- Create CPF window and render presets
     MCM.InsertModMenuTab({
-        tabCallback = function(window) Window:RenderCPF(window) end,
-        tabName = "Preset manager"
+        tabCallback = function(window)
+            Window:RenderCPF(window)
+        end,
+        tabName = "Preset manager",
     })
 
     MCM.EventButton.RegisterCallback({
@@ -79,16 +65,16 @@ function MCMIntegration.Initialize_MCM_1_38()
                 MCM.EventButton.ShowFeedback({
                     buttonId = "unarchive_presets",
                     message = Loca.Get(Loca.Keys.MCM_MSG_UNARCHIVED_SUCCESS),
-                    feedbackType = "success"
+                    feedbackType = "success",
                 })
             else
                 MCM.EventButton.ShowFeedback({
                     buttonId = "unarchive_presets",
                     message = Loca.Get(Loca.Keys.MCM_MSG_UNARCHIVED_FAILURE),
-                    feedbackType = "error"
+                    feedbackType = "error",
                 })
             end
-        end
+        end,
     })
 
     MCM.EventButton.RegisterCallback({
@@ -101,27 +87,27 @@ function MCMIntegration.Initialize_MCM_1_38()
                 MCM.EventButton.ShowFeedback({
                     buttonId = "reset_presets_index",
                     message = Loca.Format(Loca.Keys.MCM_MSG_RESET_SUCCESS, loaded),
-                    feedbackType = "success"
+                    feedbackType = "success",
                 })
             else
                 MCM.EventButton.ShowFeedback({
                     buttonId = "reset_presets_index",
                     message = Loca.Get(Loca.Keys.MCM_MSG_RESET_FAILURE),
-                    feedbackType = "error"
+                    feedbackType = "error",
                 })
             end
-        end
+        end,
     })
 
     MCM.Keybinding.SetCallback({
-        settingId = 'open_cpf',
+        settingId = "open_cpf",
         callback = function()
             MCM.OpenModPage({
                 tabName = Loca.Get(Loca.Keys.MCM_TAB_PRESET_MANAGER),
                 modUUID = ModuleUUID,
-                shouldEmitEvent = true
+                shouldEmitEvent = true,
             })
-        end
+        end,
     })
 end
 

@@ -25,14 +25,11 @@ end
 ---@return string? errorCode Error code if loading failed
 function JsonLayer:Load(filePath, mode)
     local fileContent = Ext.IO.LoadFile(filePath, mode)
-    if not fileContent or fileContent == "" then
-        return nil, self.ErrorCodes.FILE_NOT_FOUND
-    end
+    if not fileContent or fileContent == "" then return nil, self.ErrorCodes.FILE_NOT_FOUND end
 
+    -- Ext.Json.Parse raises when the file content is malformed JSON.
     local success, data = pcall(Ext.Json.Parse, fileContent)
-    if not success then
-        return nil, self.ErrorCodes.PARSE_ERROR
-    end
+    if not success then return nil, self.ErrorCodes.PARSE_ERROR end
 
     return data, nil
 end

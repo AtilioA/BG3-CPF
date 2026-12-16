@@ -3,7 +3,10 @@
 ]]
 
 ---@class HelperString: nil
+---@field _originalMessages? table<string, string>
 VCString = _Class:Create("HelperString", nil)
+
+local WARN_DEBUG_LEVEL = 3
 
 ---Check if string contains a substring (Courtesy of Fararagi although fr I was just lazy)
 ---@param str string the string to check
@@ -23,6 +26,10 @@ end
 
 --- Calculate the Levenshtein distance between two strings.
 --- Useful for fuzzy string matching to find the closest match, when for example a user has to input a string and you want to find the closest match from a list of valid options (e.g. config values).
+---@param str1 string
+---@param str2 string
+---@param case_sensitive? boolean
+---@return integer
 function VCString:LevenshteinDistance(str1, str2, case_sensitive)
     if not case_sensitive then
         str1 = string.lower(str1)
@@ -31,6 +38,7 @@ function VCString:LevenshteinDistance(str1, str2, case_sensitive)
 
     local len1 = string.len(str1)
     local len2 = string.len(str2)
+    ---@type table<integer, table<integer, integer>>
     local matrix = {}
     local cost = 0
 
@@ -66,6 +74,7 @@ end
 --- @return number min_distance The Levenshtein distance between the user input and the closest match.
 function VCString:FindClosestMatch(input, valid_options, case_sensitive)
     local min_distance = math.huge -- Represents infinity, just to initialize the variable
+    ---@type string|nil
     local closest_match = nil
     for _, option in ipairs(valid_options) do
         local distance = self:LevenshteinDistance(input, option, case_sensitive)
@@ -79,35 +88,37 @@ end
 
 --- Capitalize the first letter of a string
 ---@param str string The string to capitalize
+---@return string
 function VCString:Capitalize(str)
-    return str:gsub("^%l", string.upper)
+    local result = str:gsub("^%l", string.upper)
+    return result
 end
 
 --- Lowercase the first letter of a string
 ---@param str string The string to lowercase
+---@return string
 function VCString:Lowercase(str)
-    return str:gsub("^%u", string.lower)
+    local result = str:gsub("^%u", string.lower)
+    return result
 end
 
 --- Update a localized message with dynamic content
 ---@param handle string The handle of the localized message to update
 ---@param dynamicContent string The dynamic content to replace the placeholder with
+---@return string
 function VCString:UpdateLocalizedMessage(handle, dynamicContent)
     -- Store original message in a cache if not already stored
-    if not self._originalMessages then
-        self._originalMessages = {}
-    end
+    if not self._originalMessages then self._originalMessages = {} end
 
     -- Get or cache the original message
-    if not self._originalMessages[handle] then
-        self._originalMessages[handle] = Ext.Loca.GetTranslatedString(handle)
-    end
+    if not self._originalMessages[handle] then self._originalMessages[handle] = Ext.Loca.GetTranslatedString(handle) end
 
     -- Use the original message as base
+    ---@type string
     local originalMessage = self._originalMessages[handle]
 
     -- Escape '%' for safe gsub replacement
-    local safeContent = VCString:EscapeReplacement(tostring(dynamicContent))
+    local safeContent = VCString:EscapeReplacement(dynamicContent)
     -- Replace placeholder '[1]' with the dynamic content
     local updatedMessage = string.gsub(originalMessage, "%[1%]", safeContent)
 
@@ -122,33 +133,32 @@ end
 ---@return string
 function VCString:EscapeReplacement(str)
     if str == nil then return "" end
-    return str:gsub("%%", "%%%%")
+    local escaped = str:gsub("%%", "%%%%")
+    return escaped
 end
 
 -- Adds full stop to the end of the string if it doesn't already have one
 function VCString:AddFullStop(str)
-    if str == nil then
-        return ""
-    end
+    if str == nil then return "" end
 
-    if str == "" then
-        return str
-    end
+    if str == "" then return str end
 
-    if string.sub(str, -1) ~= "." then
-        return str .. "."
-    end
+    if string.sub(str, -1) ~= "." then return str .. "." end
     return str
 end
 
+---@param text string
+---@param width number
+---@return string
 function VCString:Wrap(text, width)
     -- Ensure width is a positive integer
-    if type(width) ~= "number" or width <= 0 then
-        error("Width must be a positive integer")
-    end
+    if type(width) ~= "number" or width <= 0 then error("Width must be a positive integer") end
 
     -- Function to split a string into words
+    ---@param str string
+    ---@return string[]
     local function splitIntoWords(str)
+        ---@type string[]
         local words = {}
         for word in str:gmatch("%S+") do
             table.insert(words, word)
@@ -157,10 +167,15 @@ function VCString:Wrap(text, width)
     end
 
     -- Function to join words into lines of specified width
-    local function joinWordsIntoLines(words, width)
-        local lines, currentLine = {}, ""
+    ---@param words string[]
+    ---@param lineWidth number
+    ---@return string[]
+    local function joinWordsIntoLines(words, lineWidth)
+        ---@type string[]
+        local lines = {}
+        local currentLine = ""
         for _, word in ipairs(words) do
-            if #currentLine + #word + 1 > width then
+            if #currentLine + #word + 1 > lineWidth then
                 table.insert(lines, currentLine)
                 currentLine = word
             else
@@ -171,12 +186,9 @@ function VCString:Wrap(text, width)
                 end
             end
         end
-        if #currentLine > 0 then
-            table.insert(lines, currentLine)
-        end
+        if #currentLine > 0 then table.insert(lines, currentLine) end
         return lines
     end
-
 
     -- Split the text into words
     local words = splitIntoWords(text)
@@ -196,9 +208,7 @@ function VCString:FuzzyMatch(target, pattern)
     local patternLen = #pattern
     local targetLen = #target
 
-    if patternLen == 0 then
-        return true
-    end
+    if patternLen == 0 then return true end
 
     local patternIndex = 1
     for i = 1, targetLen do
@@ -208,9 +218,7 @@ function VCString:FuzzyMatch(target, pattern)
         if targetChar == patternChar then
             patternIndex = patternIndex + 1
 
-            if patternIndex > patternLen then
-                return true
-            end
+            if patternIndex > patternLen then return true end
         end
     end
 
@@ -218,25 +226,32 @@ function VCString:FuzzyMatch(target, pattern)
 end
 
 --- Add newlines after each period in a string
+---@param description string|nil
+---@return string|nil
 function VCString:AddNewlinesAfterPeriods(description)
     if not description or description == "" then
-        MCMWarn(3, "Description is nil or empty.")
+        CPFWarn(WARN_DEBUG_LEVEL, "Description is nil or empty.")
         return nil
     end
 
-    return string.gsub(description, "%. ", ".\n")
+    local updated = string.gsub(description, "%. ", ".\n")
+    return updated
 end
 
 --- Replace <br> tags with newlines in a string
+---@param description string|nil
+---@return string
 function VCString:ReplaceBrWithNewlines(description)
     if not description or description == "" then return "" end
 
-    return string.gsub(description, "<br>", "\n")
+    local updated = string.gsub(description, "<br>", "\n")
+    return updated
 end
 
 --- Update a localized message with dynamic content.
 ---@param handle string The handle of the localized message to update
----@vararg string|table Dynamic content values to replace placeholders [1], [2], [3], etc., and optional settings table {updateHandle = false}
+---@param ... string|table Dynamic content values to replace placeholders [1], [2], [3], etc., and optional settings table {updateHandle = false}
+---@return string
 function VCString:InterpolateLocalizedMessage(handle, ...)
     local currentMessage = Ext.Loca.GetTranslatedString(handle)
     local updatedMessage = currentMessage
@@ -244,16 +259,22 @@ function VCString:InterpolateLocalizedMessage(handle, ...)
     -- Gather all dynamic content values passed as varargs.
     local args = { ... }
     -- Extract optional settings from the last argument if it's a table.
-    local settings = type(args[#args]) == "table" and table.remove(args) or {}
+    ---@type table
+    local settings = {}
+    local lastArg = args[#args]
+    if type(lastArg) == "table" then
+        settings = lastArg
+        table.remove(args)
+    end
 
     for i, value in ipairs(args) do
         local safeValue = VCString:EscapeReplacement(tostring(value))
-        updatedMessage = updatedMessage:gsub("%[" .. i .. "%]", safeValue)
+        ---@type string
+        local replaced = updatedMessage:gsub("%[" .. i .. "%]", safeValue)
+        updatedMessage = replaced
     end
 
-    if settings.updateHandle then
-        Ext.Loca.UpdateTranslatedString(handle, updatedMessage)
-    end
+    if settings.updateHandle then Ext.Loca.UpdateTranslatedString(handle, updatedMessage) end
 
     return self:ReplaceBrWithNewlines(updatedMessage)
 end
@@ -264,54 +285,67 @@ local tonumber_func = tonumber
 local tostring_func = tostring
 local math_max = math.max
 
+--- Splits a string into a sequence of text and number parts.
+---@param inputString string
+---@return (number|string)[]
+local function splitNaturalParts(inputString)
+    ---@type (number|string)[]
+    local parts = {}
+    local index = 1
+    while index <= #inputString do
+        local startNum, endNum, numberPart = string_find(inputString, "^(%d+)", index)
+        if startNum then
+            table_insert(parts, tonumber_func(numberPart))
+            index = endNum + 1
+        else
+            local startTxt, endTxt, textPart = string_find(inputString, "^([^%d]+)", index)
+            if startTxt then
+                table_insert(parts, textPart)
+                index = endTxt + 1
+            else
+                break
+            end
+        end
+    end
+    return parts
+end
+
+--- Compares two matching parts of natural-order strings.
+---@param valueA number|string
+---@param valueB number|string
+---@return integer
+local function compareNaturalParts(valueA, valueB)
+    if type(valueA) == "number" and type(valueB) == "number" then
+        if valueA == valueB then return 0 end
+        if valueA < valueB then return -1 end
+        return 1
+    end
+    local stringA, stringB = tostring_func(valueA), tostring_func(valueB)
+    if stringA == stringB then return 0 end
+    if stringA < stringB then return -1 end
+    return 1
+end
+
 --- Compares two strings using natural order (e.g., "2" < "11").
----@param strA string
----@param strB string
+---@param strA string|nil
+---@param strB string|nil
 ---@return boolean
 function VCString.NaturalOrderCompare(strA, strB)
     if strA == strB then return false end
-    if strA == nil then return true end
-    if strB == nil then return false end
+    if strA == nil or strB == nil then return strA == nil end
 
-    --- Splits a string into a sequence of text and number parts.
-    ---@param inputString string
-    ---@return table
-    local function splitParts(inputString)
-        local parts = {}
-        local index = 1
-        while index <= #inputString do
-            local startNum, endNum, numberPart = string_find(inputString, '^(%d+)', index)
-            if startNum then
-                table_insert(parts, tonumber_func(numberPart))
-                index = endNum + 1
-            else
-                local startTxt, endTxt, textPart = string_find(inputString, '^([^%d]+)', index)
-                if startTxt then
-                    table_insert(parts, textPart)
-                    index = endTxt + 1
-                else
-                    break
-                end
-            end
-        end
-        return parts
-    end
-
-    local partsA, partsB = splitParts(strA), splitParts(strB)
+    local partsA, partsB = splitNaturalParts(strA), splitNaturalParts(strB)
     for partIndex = 1, math_max(#partsA, #partsB) do
         local valueA, valueB = partsA[partIndex], partsB[partIndex]
-        if valueA == nil then return true end
-        if valueB == nil then return false end
-        if type(valueA) == 'number' and type(valueB) == 'number' then
-            if valueA ~= valueB then return valueA < valueB end
-        else
-            local stringA, stringB = tostring_func(valueA), tostring_func(valueB)
-            if stringA ~= stringB then return stringA < stringB end
-        end
+        if valueA == nil or valueB == nil then return valueA == nil end
+        local order = compareNaturalParts(valueA, valueB)
+        if order ~= 0 then return order < 0 end
     end
     return false
 end
 
+---@param str string|nil
+---@return string|nil
 function VCString.ToTitleCase(str)
     if str == nil or str == "" then return str end
     return string.upper(string.sub(str, 1, 1)) .. string.sub(str, 2)

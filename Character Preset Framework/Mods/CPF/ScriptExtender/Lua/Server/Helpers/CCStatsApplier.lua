@@ -12,7 +12,7 @@ function CCStatsApplier.ApplyToEntity(entity, ccStats)
     stats.Race = ccStats.Race
     stats.SubRace = ccStats.SubRace
 
-    CPFPrint(2, "CCStatsApplier: Applied CCStats to entity " .. entity.Uuid.EntityUuid)
+    CPFPrint(2, "CCStatsApplier: Applied CCStats to entity %s", entity.Uuid.EntityUuid)
 end
 
 return CCStatsApplier

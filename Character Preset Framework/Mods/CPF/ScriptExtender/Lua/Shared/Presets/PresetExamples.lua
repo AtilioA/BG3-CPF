@@ -7,18 +7,13 @@ PresetExamples = {}
 ---@param entity EntityHandle
 ---@return Preset|nil
 function PresetExamples.CreatePresetFromEntity(entity)
-    local ccaData = CCA.CopyCharacterCreationAppearance(entity)
-    if not ccaData then
-        CPFWarn(0, "Failed to copy CCA data from entity")
+    local data = Preset.ExtractData(entity, true)
+    if not data then
+        CPFWarn(0, "Failed to extract preset data from entity")
         return nil
     end
 
-    local preset = Preset.Create(
-        "My Character",
-        "PlayerName",
-        "1.0",
-        ccaData
-    )
+    local preset = Preset.Create("My Character", "PlayerName", "1.0", data)
 
     return preset
 end
@@ -28,9 +23,7 @@ end
 ---@param fileName string
 function PresetExamples.ExportEntityPreset(entity, fileName)
     local preset = PresetExamples.CreatePresetFromEntity(entity)
-    if not preset then
-        return
-    end
+    if not preset then return end
 
     local filePath = "Presets/" .. fileName .. ".json"
     local success, err = Preset.ExportToFile(preset, filePath)
@@ -120,26 +113,35 @@ end
 function PresetExamples.CreateSamplePreset()
     return {
         _id = "5e9e40609e564e25836a82569a81036e48bf",
+        SchemaVersion = Constants.PRESET_SCHEMA,
         Name = "Example Preset",
         Author = "Volitio",
         Version = "1.0",
         Data = {
-            AccessorySet = "",
-            Icon = "",
-            field_98 = "",
-            AdditionalChoices = { "Choice1", "Choice2" },
-            Elements = { "Element1", "Element2" },
-            EyeColor = "7eb2db1f-fa6b-4d46-8b1c-9d8a81b07c51",
-            HairColor = "a4b2c3d4-e5f6-7890-1234-567890abcdef",
-            SecondEyeColor = "",
-            SkinColor = "b5c6d7e8-f9a0-1234-5678-90abcdef1234",
-            Visuals = {
-                "Visual1",
-                "Visual2",
-                "Visual3"
-            }
+            CCStats = {
+                BodyShape = 0,
+                BodyType = 0,
+                Race = "0eb594cb-8820-4be6-a58d-8be7a1a98fba",
+                SubRace = "",
+            },
+            CCAppearance = {
+                AccessorySet = "",
+                Icon = "",
+                field_98 = "",
+                AdditionalChoices = { 1, 2 },
+                Elements = {},
+                EyeColor = "7eb2db1f-fa6b-4d46-8b1c-9d8a81b07c51",
+                HairColor = "a4b2c3d4-e5f6-7890-1234-567890abcdef",
+                SecondEyeColor = "",
+                SkinColor = "b5c6d7e8-f9a0-1234-5678-90abcdef1234",
+                Visuals = {
+                    "11111111-1111-1111-1111-111111111111",
+                    "22222222-2222-2222-2222-222222222222",
+                    "33333333-3333-3333-3333-333333333333",
+                },
+            },
         },
-        Dependencies = {}
+        Dependencies = {},
     }
 end
 
@@ -153,26 +155,30 @@ function PresetExamples.TestValidation()
     CPFPrint(0, "Valid preset: " .. tostring(valid) .. " (expected: true)")
 
     -- Test 2: Missing _id
+    ---@type table<string, any>
     local noId = Table.deepcopy(validPreset)
     noId._id = nil
     valid, err = Preset.Validate(noId)
     CPFPrint(0, "Missing _id: " .. tostring(valid) .. " - " .. tostring(err))
 
     -- Test 3: Empty Name
+    ---@type table<string, any>
     local emptyName = Table.deepcopy(validPreset)
     emptyName.Name = ""
     valid, err = Preset.Validate(emptyName)
     CPFPrint(0, "Empty Name: " .. tostring(valid) .. " - " .. tostring(err))
 
     -- Test 4: Missing Data
+    ---@type table<string, any>
     local noData = Table.deepcopy(validPreset)
     noData.Data = nil
     valid, err = Preset.Validate(noData)
     CPFPrint(0, "Missing Data: " .. tostring(valid) .. " - " .. tostring(err))
 
     -- Test 5: Invalid Data.Elements type
+    ---@type table<string, any>
     local badElements = Table.deepcopy(validPreset)
-    badElements.Data.Elements = "not a table"
+    badElements.Data.CCAppearance.Elements = "not a table"
     valid, err = Preset.Validate(badElements)
     CPFPrint(0, "Invalid Elements type: " .. tostring(valid) .. " - " .. tostring(err))
 
@@ -185,13 +191,9 @@ function PresetExamples.TestSerializationFormats()
 
     CPFPrint(0, "=== Beautified JSON ===")
     local beautified, _ = Preset.Serialize(preset, true)
-    if beautified then
-        CPFPrint(0, beautified)
-    end
+    if beautified then CPFPrint(0, beautified) end
 
     CPFPrint(0, "\n=== Compact JSON ===")
     local compact, _ = Preset.Serialize(preset, false)
-    if compact then
-        CPFPrint(0, compact)
-    end
+    if compact then CPFPrint(0, compact) end
 end

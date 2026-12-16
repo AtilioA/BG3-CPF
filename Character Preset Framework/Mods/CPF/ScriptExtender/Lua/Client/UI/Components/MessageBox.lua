@@ -6,11 +6,22 @@ MessageBoxMode = {
     YesNoCancel = "yesnocancel",
 }
 
+local CONTEXT_ID_MAX = 1000000
+local POPUP_SIZE = 600
+local DIALOG_SPACING = 5
+local COLOR_MAX = 255
+local MESSAGE_TEXT_GRAY = 200
+local MESSAGE_TEXT_ALPHA = 0.9
+local BUTTON_COLOR_RED = 117
+local BUTTON_COLOR_GREEN = 140
+local BUTTON_COLOR_BLUE = 74
+local BUTTON_ALPHA = 0.33
+
 ---@class MessageBox
 ---@field Title string The title of the message box
 ---@field Message string The message to display
 ---@field Mode MessageBoxMode The mode of the message box (determines which buttons are shown)
----@field PopupDialog any The IMGUI popup group
+---@field PopupDialog ExtuiPopup|nil The IMGUI popup group
 ---@field OkCallback function|nil Callback function for the OK button
 ---@field CancelCallback function|nil Callback function for the Cancel button
 ---@field YesCallback function|nil Callback function for the Yes button
@@ -45,7 +56,7 @@ function MessageBox:Create(title, message, mode, modUUID, contextId)
         YesLabel = nil,
         NoLabel = nil,
         ModUUID = modUUID or ModuleUUID,
-        ContextId = contextId or "MessageBox_" .. tostring(math.random(1000000)),
+        ContextId = contextId or ("MessageBox_" .. tostring(math.random(CONTEXT_ID_MAX))),
     }
 
     setmetatable(instance, { __index = self })
@@ -117,41 +128,43 @@ function MessageBox:SetNoLabel(label)
 end
 
 ---Shows the message box
----@param parentGroup any|nil The parent IMGUI group to attach the popup to
+---@param parentGroup ExtuiTreeParent|nil The parent IMGUI group to attach the popup to
 ---@return MessageBox|nil
 function MessageBox:Show(parentGroup)
     -- FIXME: If a popup is already shown, destroy it first (not working)
     xpcall(function()
-        if self.PopupDialog then
-            self.PopupDialog:Destroy()
-        end
+        if self.PopupDialog then self.PopupDialog:Destroy() end
     end, function(err) end)
 
     -- Create the popup group - either attached to a parent or as a standalone popup
     local group = parentGroup
     if not group then
-        MCMError(0, "No parent group provided for MessageBox.")
+        CPFWarn(0, "No parent group provided for MessageBox.")
         return nil
     end
 
-    self.PopupDialog = group:AddPopup(self.ContextId .. "_Popup")
-    self.PopupDialog:SetSizeConstraints({ 600, 600 })
-    self.PopupDialog.IDContext = self.ModUUID .. "_" .. self.ContextId
+    local popup = group:AddPopup(self.ContextId .. "_Popup")
+    self.PopupDialog = popup
+    popup:SetSizeConstraints({ POPUP_SIZE, POPUP_SIZE })
+    popup.IDContext = self.ModUUID .. "_" .. self.ContextId
 
     -- Add title text
-    local titleText = self.PopupDialog:AddText(self.Title)
-    titleText:SetColor("Text", Color.NormalizedRGBA(255, 255, 255, 1))
+    local titleText = popup:AddText(self.Title)
+    titleText:SetColor("Text", Color.NormalizedRGBA(COLOR_MAX, COLOR_MAX, COLOR_MAX, 1))
     titleText.TextWrapPos = 0
 
     -- Add separator
-    self.PopupDialog:AddSeparator()
+    popup:AddSeparator()
 
     -- Add message text
-    local messageText = self.PopupDialog:AddText(self.Message)
-    messageText:SetColor("Text", Color.NormalizedRGBA(200, 200, 200, 0.9))
+    local messageText = popup:AddText(self.Message)
+    messageText:SetColor(
+        "Text",
+        Color.NormalizedRGBA(MESSAGE_TEXT_GRAY, MESSAGE_TEXT_GRAY, MESSAGE_TEXT_GRAY, MESSAGE_TEXT_ALPHA)
+    )
     messageText.TextWrapPos = 0
 
-    self.PopupDialog:AddDummy(0, 5)
+    popup:AddDummy(0, DIALOG_SPACING)
 
     -- Add buttons based on mode
     if self.Mode == MessageBoxMode.Ok then
@@ -169,22 +182,25 @@ function MessageBox:Show(parentGroup)
     end
 
     -- Open the popup
-    self.PopupDialog:Open()
+    popup:Open()
 
     return self
 end
 
 ---Adds an OK button to the popup
----@return any The button object
+---@return ExtuiButton|nil The button object
 function MessageBox:AddOkButton()
+    local popup = self.PopupDialog
+    if not popup then return nil end
     local buttonText = self.OkLabel or Loca.Get(Loca.Keys.UI_BUTTON_OK) or "OK"
-    local button = self.PopupDialog:AddButton(buttonText)
+    local button = popup:AddButton(buttonText)
     button.IDContext = self.ModUUID .. "_" .. self.ContextId .. "_OkButton"
-    button:SetColor("Button", Color.NormalizedRGBA(117, 140, 74, 0.33))
+    button:SetColor(
+        "Button",
+        Color.NormalizedRGBA(BUTTON_COLOR_RED, BUTTON_COLOR_GREEN, BUTTON_COLOR_BLUE, BUTTON_ALPHA)
+    )
     button.OnClick = function()
-        if self.OkCallback then
-            self.OkCallback()
-        end
+        if self.OkCallback then self.OkCallback() end
         self:Close()
     end
     return button
@@ -192,34 +208,31 @@ end
 
 ---Adds a Cancel button to the popup
 ---@param sameLine boolean|nil Whether the button should be on the same line as the previous element
----@return any The button object
+---@return ExtuiButton|nil The button object
 function MessageBox:AddCancelButton(sameLine)
-    local buttonText = self.CancelLabel or Loca.Get(Loca.Keys.UI_BUTTON_CANCEL) or
-        "Cancel"
-    local button = self.PopupDialog:AddButton(buttonText)
+    local popup = self.PopupDialog
+    if not popup then return nil end
+    local buttonText = self.CancelLabel or Loca.Get(Loca.Keys.UI_BUTTON_CANCEL) or "Cancel"
+    local button = popup:AddButton(buttonText)
     button.IDContext = self.ModUUID .. "_" .. self.ContextId .. "_CancelButton"
-    if sameLine then
-        button.SameLine = true
-    end
+    if sameLine then button.SameLine = true end
     button.OnClick = function()
-        if self.CancelCallback then
-            self.CancelCallback()
-        end
+        if self.CancelCallback then self.CancelCallback() end
         self:Close()
     end
     return button
 end
 
 ---Adds a Yes button to the popup
----@return any The button object
+---@return ExtuiButton|nil The button object
 function MessageBox:AddYesButton()
+    local popup = self.PopupDialog
+    if not popup then return nil end
     local buttonText = self.YesLabel or Loca.Get(Loca.Keys.UI_BUTTON_YES) or "Yes"
-    local button = self.PopupDialog:AddButton(buttonText)
+    local button = popup:AddButton(buttonText)
     button.IDContext = self.ModUUID .. "_" .. self.ContextId .. "_YesButton"
     button.OnClick = function()
-        if self.YesCallback then
-            self.YesCallback()
-        end
+        if self.YesCallback then self.YesCallback() end
         self:Close()
     end
     return button
@@ -227,18 +240,16 @@ end
 
 ---Adds a No button to the popup
 ---@param sameLine boolean|nil Whether the button should be on the same line as the previous element
----@return any The button object
+---@return ExtuiButton|nil The button object
 function MessageBox:AddNoButton(sameLine)
+    local popup = self.PopupDialog
+    if not popup then return nil end
     local buttonText = self.NoLabel or Loca.Get(Loca.Keys.UI_BUTTON_NO) or "No"
-    local button = self.PopupDialog:AddButton(buttonText)
+    local button = popup:AddButton(buttonText)
     button.IDContext = self.ModUUID .. "_" .. self.ContextId .. "_NoButton"
-    if sameLine then
-        button.SameLine = true
-    end
+    if sameLine then button.SameLine = true end
     button.OnClick = function()
-        if self.NoCallback then
-            self.NoCallback()
-        end
+        if self.NoCallback then self.NoCallback() end
         self:Close()
     end
     return button
@@ -247,6 +258,7 @@ end
 ---Closes the message box
 function MessageBox:Close()
     if self.PopupDialog then
+        -- Closing after the UI has already destroyed the popup can raise.
         xpcall(function()
             self.PopupDialog:Destroy()
             self.PopupDialog = nil

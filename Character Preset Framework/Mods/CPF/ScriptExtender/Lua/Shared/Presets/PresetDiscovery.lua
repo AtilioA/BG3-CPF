@@ -8,68 +8,77 @@ PresetDiscovery.MultiPresetPathPattern = "Mods/%s/CPF_presets.json"
 PresetDiscovery.DiscoveryCachePath = "CPF/preset_discovery_cache.json"
 PresetDiscovery.DiscoveryCacheRevision = 1
 
+local USER_SOURCE = "User"
+local VERBOSE_DEBUG_LEVEL = 3
+local NUMBERED_USER_PRESET_MAX_INDEX = 9
+
+---@class PresetDiscoveryCacheEntry
+---@field name string
+---@field dir string
+---@field single boolean
+---@field multi boolean
+
 ---@param loadOrder string[]
 ---@return string identity
----@return table[] modEntries
+---@return Module[] modEntries
 local function buildLoadOrderIdentity(loadOrder)
+    ---@type string[]
     local parts = {}
+    ---@type Module[]
     local modEntries = {}
     for i = 1, #loadOrder do
         local uuid = loadOrder[i]
         local modData = Ext.Mod.GetMod(uuid)
         local info = modData and modData.Info
         local ver = "0"
-        if info and info.ModVersion and #info.ModVersion > 0 then
-            ver = table.concat(info.ModVersion, ".")
-        end
+        if info and info.ModVersion and #info.ModVersion > 0 then ver = table.concat(info.ModVersion, ".") end
         parts[i] = uuid .. "@" .. ver
-        if modData and info and info.Directory then
-            modEntries[#modEntries + 1] = modData
-        end
+        if modData and info and info.Directory then modEntries[#modEntries + 1] = modData end
     end
     return table.concat(parts, ";"), modEntries
 end
 
 ---@param identity string
----@return table[]|nil cachedMods
+---@return PresetDiscoveryCacheEntry[]|nil cachedMods
 local function loadDiscoveryCache(identity)
+    -- Expected error: LoadFile throws on an I/O failure.
     local okRead, content = pcall(Ext.IO.LoadFile, PresetDiscovery.DiscoveryCachePath, "user")
     if not okRead or not content or content == "" then return nil end
+    -- Expected error: Parse throws on malformed JSON.
     local okParse, data = pcall(Ext.Json.Parse, content)
     if not okParse or type(data) ~= "table" then return nil end
-    if data.revision ~= PresetDiscovery.DiscoveryCacheRevision or data.identity ~= identity then
-        return nil
-    end
+    if data.revision ~= PresetDiscovery.DiscoveryCacheRevision or data.identity ~= identity then return nil end
     if type(data.mods) ~= "table" then return nil end
     return data.mods
 end
 
 ---@param identity string
----@param cachedMods table[]
+---@param cachedMods PresetDiscoveryCacheEntry[]
 local function saveDiscoveryCache(identity, cachedMods)
     local payload = {
         revision = PresetDiscovery.DiscoveryCacheRevision,
         identity = identity,
         mods = cachedMods,
     }
-    pcall(function()
+    -- Expected error: SaveFile throws on an I/O failure.
+    local ok, err = pcall(function()
         Ext.IO.SaveFile(PresetDiscovery.DiscoveryCachePath, Ext.Json.Stringify(payload, { Beautify = false }))
     end)
+    if not ok then CPFDebug(VERBOSE_DEBUG_LEVEL, "Failed to save preset discovery cache: %s", tostring(err)) end
 end
 
 --- Loads a preset file
 ---@param filePath string The file path to load
 ---@param mode string The mode to load the file with
 ---@return Preset|nil preset The loaded preset, or nil if failed
----@private
 function PresetDiscovery:_LoadAndLogPreset(filePath, mode)
     local preset, err = Preset.ImportFromFile(filePath, mode)
 
     if not preset then
         if err == JsonLayer.ErrorCodes.PARSE_ERROR or err == Preset.ErrorCodes.VALIDATION_ERROR then
-            CPFWarn(0, "Failed to parse preset file: " .. filePath .. ": " .. Preset.GetErrorMessage(err))
+            CPFWarn(0, "Failed to parse preset file: %s: %s", filePath, Preset.GetErrorMessage(err))
         else
-            CPFDebug(3, "Preset file not found: " .. filePath)
+            CPFDebug(VERBOSE_DEBUG_LEVEL, "Preset file not found: %s", filePath)
         end
         return nil
     end
@@ -80,22 +89,21 @@ end
 --- Loads an array of presets file
 ---@param filePath string The file path to load
 ---@param mode string The mode to load the file with
----@return table|nil rawPresets The loaded raw preset entries, or nil if failed
----@private
+---@return table[]|nil rawPresets The loaded raw preset entries, or nil if failed
 function PresetDiscovery:_LoadAndLogPresetArray(filePath, mode)
     local rawPresets, err = JsonLayer:Load(filePath, mode)
 
     if not rawPresets then
         if err == JsonLayer.ErrorCodes.PARSE_ERROR then
-            CPFWarn(0, "Failed to parse preset file: " .. filePath .. ": " .. Preset.GetErrorMessage(err))
+            CPFWarn(0, "Failed to parse preset file: %s: %s", filePath, Preset.GetErrorMessage(err))
         else
-            CPFDebug(3, "Preset file not found: " .. filePath)
+            CPFDebug(VERBOSE_DEBUG_LEVEL, "Preset file not found: %s", filePath)
         end
         return nil
     end
 
     if not Table.IsArray(rawPresets) then
-        CPFWarn(0, "Failed to parse preset file: " .. filePath .. ": preset array file is not a valid array")
+        CPFWarn(0, "Failed to parse preset file: %s: preset array file is not a valid array", filePath)
         return nil
     end
 
@@ -103,11 +111,10 @@ function PresetDiscovery:_LoadAndLogPresetArray(filePath, mode)
 end
 
 --- Validates and registers a single preset
----@param preset table The preset to validate and register
+---@param preset Preset The preset to validate and register
 ---@param modName string The mod name for logging
 ---@param context string Additional context for logging (e.g., "index 1")
 ---@return boolean success Whether the preset was successfully registered
----@private
 function PresetDiscovery:RegisterPreset(preset, modName, context)
     local success, regErr = PresetRegistry.Register(preset)
     if not success then
@@ -116,11 +123,12 @@ function PresetDiscovery:RegisterPreset(preset, modName, context)
     end
 
     -- Add to index (for all presets, mod or user)
-    local source = (modName == "User") and "User" or modName
+    local source = modName
+    if modName == USER_SOURCE then source = USER_SOURCE end
     local filename = "" -- Mod presets don't have user-accessible filenames
     PresetIndex.AddEntry(filename, preset._id, source)
 
-    CPFPrint(1, string.format("Loaded preset '%s' from mod '%s' %s", preset.Name, modName, context))
+    CPFPrint(1, "Loaded preset '%s' from mod '%s' %s", preset.Name, modName, context)
     return true
 end
 
@@ -128,20 +136,15 @@ end
 ---@param modName string The mod name
 ---@param modDir string The mod directory
 ---@return integer count Number of presets loaded (0 or 1)
----@private
 function PresetDiscovery:_LoadSinglePreset(modName, modDir)
     local filePath = string.format(self.SinglePresetPathPattern, modDir)
-    local preset = self:_LoadAndLogPreset(filePath, 'data')
+    local preset = self:_LoadAndLogPreset(filePath, "data")
 
-    if not preset then
-        return 0
-    end
+    if not preset then return 0 end
 
-    CPFPrint(1, string.format("Found CPF_preset.json in mod '%s'", modName))
+    CPFPrint(1, "Found CPF_preset.json in mod '%s'", modName)
 
-    if self:RegisterPreset(preset, modName, "") then
-        return 1
-    end
+    if self:RegisterPreset(preset, modName, "") then return 1 end
 
     return 0
 end
@@ -150,16 +153,13 @@ end
 ---@param modName string The mod name
 ---@param modDir string The mod directory
 ---@return integer count Number of presets loaded
----@private
 function PresetDiscovery:_LoadMultiplePresets(modName, modDir)
     local filePath = string.format(self.MultiPresetPathPattern, modDir)
-    local rawPresets = self:_LoadAndLogPresetArray(filePath, 'data')
+    local rawPresets = self:_LoadAndLogPresetArray(filePath, "data")
 
-    if not rawPresets then
-        return 0
-    end
+    if not rawPresets then return 0 end
 
-    CPFPrint(1, string.format("Found CPF_presets.json in mod '%s'", modName))
+    CPFPrint(1, "Found CPF_presets.json in mod '%s'", modName)
 
     local loadedCount = 0
     for i, rawPreset in ipairs(rawPresets) do
@@ -169,7 +169,7 @@ function PresetDiscovery:_LoadMultiplePresets(modName, modDir)
                 loadedCount = loadedCount + 1
             end
         else
-            CPFWarn(0, string.format("Failed to parse preset file %s index %d: %s", filePath, i, Preset.GetErrorMessage(err)))
+            CPFWarn(0, "Failed to parse preset file %s index %d: %s", filePath, i, Preset.GetErrorMessage(err))
         end
     end
 
@@ -177,7 +177,7 @@ function PresetDiscovery:_LoadMultiplePresets(modName, modDir)
 end
 
 --- Tries to load and register presets for a specific mod
----@param modData table The mod data from Ext.Mod.GetMod()
+---@param modData Module|nil The mod data from Ext.Mod.GetMod()
 ---@return integer count Number of presets loaded from this mod
 function PresetDiscovery:LoadPresetsForMod(modData)
     if not modData or not modData.Info or not modData.Info.Directory then
@@ -188,56 +188,118 @@ function PresetDiscovery:LoadPresetsForMod(modData)
     local modName = modData.Info.Name or modData.Info.Directory
     local modDir = modData.Info.Directory
 
-    CPFDebug(3, string.format("Checking mod '%s' for presets...", modName))
+    CPFDebug(VERBOSE_DEBUG_LEVEL, "Checking mod '%s' for presets...", modName)
 
     local loadedCount = 0
     loadedCount = loadedCount + self:_LoadSinglePreset(modName, modDir)
     loadedCount = loadedCount + self:_LoadMultiplePresets(modName, modDir)
 
-    if loadedCount > 0 then
-        CPFPrint(1, string.format("Loaded %d preset(s) from mod '%s'", loadedCount, modName))
-    end
+    if loadedCount > 0 then CPFPrint(1, "Loaded %d preset(s) from mod '%s'", loadedCount, modName) end
 
     return loadedCount
 end
 
+---@param self PresetDiscovery
+---@param filename string
+---@param preset Preset
+---@param index integer
+---@return boolean registered
+local function registerNumberedPreset(self, filename, preset, index)
+    if PresetRegistry.Get(preset._id) then
+        CPFDebug(2, "Preset %s already loaded, skipping numbered file %s", preset._id, filename)
+        return false
+    end
+
+    if not self:RegisterPreset(preset, USER_SOURCE, string.format("(Numbered: %01d)", index)) then return false end
+
+    -- RegisterPreset ran before the numbered file was linked to its index entry.
+    if PresetIndex.AddEntry(filename, preset._id, USER_SOURCE) then PresetRegistry.UpdateIndexData(preset._id) end
+
+    return true
+end
+
 --- Loads and registers numbered user presets (preset_0.json to preset_9.json)
 ---@return integer count Number of presets loaded
----@private
 function PresetDiscovery:_LoadNumberedUserPresets()
     CPFPrint(1, "Scanning for numbered user presets (preset_0 to preset_9)...")
 
     local loadedCount = 0
 
     -- Scan from 0 to 9
-    for i = 0, 9 do
+    for i = 0, NUMBERED_USER_PRESET_MAX_INDEX do
         local filename = string.format("CPF/preset_%01d.json", i)
-        local preset = self:_LoadAndLogPreset(filename, 'user')
+        local preset = self:_LoadAndLogPreset(filename, "user")
 
-        if preset then
-            -- Check if already in registry (avoid duplicates from index)
-            if not PresetRegistry.Get(preset._id) then
-                if self:RegisterPreset(preset, "User", string.format("(Numbered: %01d)", i)) then
-                    loadedCount = loadedCount + 1
-                    -- RegisterPreset ran before the numbered file was linked to its index entry.
-                    if PresetIndex.AddEntry(filename, preset._id, "User") then
-                        PresetRegistry.UpdateIndexData(preset._id)
-                    end
-                end
-            else
-                CPFDebug(2, string.format("Preset %s already loaded, skipping numbered file %s", preset._id, filename))
-            end
-        else
-            CPFPrint(1, string.format("No numbered user preset found at %s; stopping scan", filename))
+        if not preset then
+            CPFPrint(1, "No numbered user preset found at %s; stopping scan", filename)
             break
         end
+
+        if registerNumberedPreset(self, filename, preset, i) then loadedCount = loadedCount + 1 end
     end
 
-    if loadedCount > 0 then
-        CPFPrint(2, string.format("Loaded %d numbered user preset(s)", loadedCount))
-    end
+    if loadedCount > 0 then CPFPrint(2, "Loaded %d numbered user preset(s)", loadedCount) end
 
     return loadedCount
+end
+
+---@param self PresetDiscovery
+---@param cachedMods PresetDiscoveryCacheEntry[]
+---@return integer count
+local function loadCachedMods(self, cachedMods)
+    local count = 0
+    for i = 1, #cachedMods do
+        local entry = cachedMods[i]
+        if entry and entry.dir then
+            local modName = entry.name or entry.dir
+            if entry.single then count = count + self:_LoadSinglePreset(modName, entry.dir) end
+            if entry.multi then count = count + self:_LoadMultiplePresets(modName, entry.dir) end
+        end
+    end
+    return count
+end
+
+---@param self PresetDiscovery
+---@param modEntries Module[]
+---@return integer count
+---@return PresetDiscoveryCacheEntry[] discoveredMods
+local function discoverMods(self, modEntries)
+    local count = 0
+    ---@type PresetDiscoveryCacheEntry[]
+    local discoveredMods = {}
+    for i = 1, #modEntries do
+        local modData = modEntries[i]
+        local modName = modData.Info.Name or modData.Info.Directory
+        local modDir = modData.Info.Directory
+        local singleCount = self:_LoadSinglePreset(modName, modDir)
+        local multiCount = self:_LoadMultiplePresets(modName, modDir)
+        local modCount = singleCount + multiCount
+        if modCount > 0 then
+            CPFPrint(1, "Loaded %d preset(s) from mod '%s'", modCount, modName)
+            count = count + modCount
+            discoveredMods[#discoveredMods + 1] = {
+                name = modName,
+                dir = modDir,
+                single = singleCount > 0,
+                multi = multiCount > 0,
+            }
+        end
+    end
+    return count, discoveredMods
+end
+
+---@param self PresetDiscovery
+---@param registryEntries PresetIndexEntry[]
+---@return integer count
+local function loadIndexedUserPresets(self, registryEntries)
+    local count = 0
+    for _, entry in ipairs(registryEntries) do
+        -- Load all presets, including archived ones
+        -- The UI will filter based on the index's legacy `hidden` field.
+        local preset = self:_LoadAndLogPreset(entry.filename, "user")
+        if preset and self:RegisterPreset(preset, USER_SOURCE, "(Indexed)") then count = count + 1 end
+    end
+    return count
 end
 
 --- Loads all presets from all mods in the load order AND user presets from registry
@@ -254,38 +316,10 @@ function PresetDiscovery:LoadPresets()
         local identity, modEntries = buildLoadOrderIdentity(loadOrder)
         local cachedMods = loadDiscoveryCache(identity)
         if cachedMods then
-            for i = 1, #cachedMods do
-                local entry = cachedMods[i]
-                if entry and entry.dir then
-                    local modName = entry.name or entry.dir
-                    if entry.single then
-                        totalCount = totalCount + self:_LoadSinglePreset(modName, entry.dir)
-                    end
-                    if entry.multi then
-                        totalCount = totalCount + self:_LoadMultiplePresets(modName, entry.dir)
-                    end
-                end
-            end
+            totalCount = totalCount + loadCachedMods(self, cachedMods)
         else
-            local discoveredMods = {}
-            for i = 1, #modEntries do
-                local modData = modEntries[i]
-                local modName = modData.Info.Name or modData.Info.Directory
-                local modDir = modData.Info.Directory
-                local singleCount = self:_LoadSinglePreset(modName, modDir)
-                local multiCount = self:_LoadMultiplePresets(modName, modDir)
-                local count = singleCount + multiCount
-                if count > 0 then
-                    CPFPrint(1, string.format("Loaded %d preset(s) from mod '%s'", count, modName))
-                    totalCount = totalCount + count
-                    discoveredMods[#discoveredMods + 1] = {
-                        name = modName,
-                        dir = modDir,
-                        single = singleCount > 0,
-                        multi = multiCount > 0,
-                    }
-                end
-            end
+            local discoveredCount, discoveredMods = discoverMods(self, modEntries)
+            totalCount = totalCount + discoveredCount
             saveDiscoveryCache(identity, discoveredMods)
         end
     end
@@ -293,25 +327,14 @@ function PresetDiscovery:LoadPresets()
     -- Load User Presets from Registry (including archived ones)
     CPFPrint(1, "Loading user presets from registry...")
     local registryEntries = PresetIndex.Load()
-    if not registryEntries then
-        return totalCount
-    end
-    for _, entry in ipairs(registryEntries) do
-        -- Load all presets, including archived ones
-        -- The UI will filter based on the index's legacy `hidden` field.
-        local preset = self:_LoadAndLogPreset(entry.filename, 'user')
-        if preset then
-            if self:RegisterPreset(preset, "User", "(Indexed)") then
-                totalCount = totalCount + 1
-            end
-        end
-    end
+    if not registryEntries then return totalCount end
+    totalCount = totalCount + loadIndexedUserPresets(self, registryEntries)
 
     -- Load 'Numbered User Presets' (preset_0.json to preset_9.json)
     local numberedCount = self:_LoadNumberedUserPresets()
     totalCount = totalCount + numberedCount
 
-    CPFPrint(0, string.format("Preset discovery complete. Loaded %d preset(s) total.", totalCount))
+    CPFPrint(0, "Preset discovery complete. Loaded %d preset(s) total.", totalCount)
     return totalCount
 end
 

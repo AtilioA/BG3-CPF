@@ -25,6 +25,10 @@
 
 Preset = {}
 
+local SERIALIZE_MAX_DEPTH = 64
+local SERIALIZE_LIMIT_DEPTH = 64
+local SERIALIZE_LIMIT_ARRAY_ELEMENTS = 1000
+
 Preset.ErrorCodes = {
     EMPTY_JSON = "EMPTY_JSON",
     INVALID_TABLE = "INVALID_TABLE",
@@ -59,6 +63,17 @@ function Preset.ExtractData(entity, warnOnMissingStats)
     return CCA.ExtractData(entity, warnOnMissingStats)
 end
 
+local function applyAppearanceData(preset, ccaData)
+    local target = preset.Data.CCAppearance
+    if ccaData.AdditionalChoices then target.AdditionalChoices = Table.deepcopy(ccaData.AdditionalChoices) end
+    if ccaData.Elements then target.Elements = Table.deepcopy(ccaData.Elements) end
+    if ccaData.EyeColor then target.EyeColor = ccaData.EyeColor end
+    if ccaData.HairColor then target.HairColor = ccaData.HairColor end
+    if ccaData.SecondEyeColor then target.SecondEyeColor = ccaData.SecondEyeColor end
+    if ccaData.SkinColor then target.SkinColor = ccaData.SkinColor end
+    if ccaData.Visuals then target.Visuals = Table.deepcopy(ccaData.Visuals) end
+end
+
 --- Creates a new preset from unified character data
 ---@param name string
 ---@param author string
@@ -78,7 +93,7 @@ function Preset.Create(name, author, version, unifiedData)
                 BodyShape = 0,
                 BodyType = 0,
                 Race = "",
-                SubRace = ""
+                SubRace = "",
             },
             CCAppearance = {
                 AccessorySet = "",
@@ -90,47 +105,20 @@ function Preset.Create(name, author, version, unifiedData)
                 HairColor = "",
                 SecondEyeColor = "",
                 SkinColor = "",
-                Visuals = {}
-            }
+                Visuals = {},
+            },
         },
-        Dependencies = {}
+        Dependencies = {},
     }
 
-    -- Populate Data from UnifiedData
-    if unifiedData then
-        -- Stats
-        if unifiedData.CCStats then
-            preset.Data.CCStats = Table.deepcopy(unifiedData.CCStats)
-        end
+    if not unifiedData then return preset end
 
-        -- Appearance
-        local ccaData = unifiedData.CCAppearance
-        if ccaData then
-            if ccaData.AdditionalChoices then
-                preset.Data.CCAppearance.AdditionalChoices = Table.deepcopy(ccaData.AdditionalChoices)
-            end
-            if ccaData.Elements then
-                preset.Data.CCAppearance.Elements = Table.deepcopy(ccaData.Elements)
-            end
-            if ccaData.EyeColor then
-                preset.Data.CCAppearance.EyeColor = ccaData.EyeColor
-            end
-            if ccaData.HairColor then
-                preset.Data.CCAppearance.HairColor = ccaData.HairColor
-            end
-            if ccaData.SecondEyeColor then
-                preset.Data.CCAppearance.SecondEyeColor = ccaData.SecondEyeColor
-            end
-            if ccaData.SkinColor then
-                preset.Data.CCAppearance.SkinColor = ccaData.SkinColor
-            end
-            if ccaData.Visuals then
-                preset.Data.CCAppearance.Visuals = Table.deepcopy(ccaData.Visuals)
-            end
+    if unifiedData.CCStats then preset.Data.CCStats = Table.deepcopy(unifiedData.CCStats) end
 
-            -- Calculate dependencies based on appearance data
-            preset.Dependencies = DependencyScanner:GetDependencies(ccaData)
-        end
+    local ccaData = unifiedData.CCAppearance
+    if ccaData then
+        applyAppearanceData(preset, ccaData)
+        preset.Dependencies = DependencyScanner:GetDependencies(ccaData)
     end
 
     return preset
@@ -142,25 +130,22 @@ end
 ---@return string? jsonString -- Returns nil on error
 ---@return string? errorMessage
 function Preset.Serialize(preset, beautify)
-    if beautify == nil then
-        beautify = true
-    end
+    if beautify == nil then beautify = true end
 
     -- Validate preset structure before serialization
     local valid, err = Preset.Validate(preset)
-    if not valid then
-        return nil, "Validation failed: " .. err
-    end
+    if not valid then return nil, "Validation failed: " .. err end
 
+    -- Expected error: Ext.Json.Stringify can throw on cyclic or unserializable values.
     local success, result = pcall(function()
         return Ext.Json.Stringify(preset, {
             Beautify = beautify,
             StringifyInternalTypes = false,
             IterateUserdata = false,
             AvoidRecursion = true,
-            MaxDepth = 64,
-            LimitDepth = 64,
-            LimitArrayElements = 1000
+            MaxDepth = SERIALIZE_MAX_DEPTH,
+            LimitDepth = SERIALIZE_LIMIT_DEPTH,
+            LimitArrayElements = SERIALIZE_LIMIT_ARRAY_ELEMENTS,
         })
     end)
 
@@ -176,16 +161,12 @@ end
 ---@return Preset|nil preset
 ---@return string? errorCode
 function Preset.FromTable(preset)
-    if type(preset) ~= "table" then
-        return nil, Preset.ErrorCodes.INVALID_TABLE
-    end
+    if type(preset) ~= "table" then return nil, Preset.ErrorCodes.INVALID_TABLE end
 
     PresetCompat.NormalizePresetMetallicTint(preset)
 
     local valid, err = Preset.Validate(preset)
-    if not valid then
-        return nil, Preset.ErrorCodes.VALIDATION_ERROR
-    end
+    if not valid then return nil, Preset.ErrorCodes.VALIDATION_ERROR end
 
     ---@cast preset Preset
     return preset, nil
@@ -196,17 +177,12 @@ end
 ---@return Preset|nil preset -- Returns nil on error
 ---@return string? errorCode
 function Preset.Deserialize(jsonString)
-    if not jsonString or jsonString == "" then
-        return nil, Preset.ErrorCodes.EMPTY_JSON
-    end
+    if not jsonString or jsonString == "" then return nil, Preset.ErrorCodes.EMPTY_JSON end
 
-    local success, result = pcall(function()
-        return Ext.Json.Parse(jsonString)
-    end)
+    -- Expected error: Ext.Json.Parse can throw on malformed JSON.
+    local success, result = pcall(Ext.Json.Parse, jsonString)
 
-    if not success then
-        return nil, Preset.ErrorCodes.PARSE_ERROR
-    end
+    if not success then return nil, Preset.ErrorCodes.PARSE_ERROR end
 
     return Preset.FromTable(result)
 end
@@ -242,7 +218,7 @@ function Preset.ToCCATable(preset)
         HairColor = sourceData.HairColor or "",
         SecondEyeColor = sourceData.SecondEyeColor or "",
         SkinColor = sourceData.SkinColor or "",
-        Visuals = sourceData.Visuals or {}
+        Visuals = sourceData.Visuals or {},
     }
 
     return ccaTable
@@ -250,15 +226,9 @@ end
 
 local function appendStatsWarnings(warnings, statsData)
     if not statsData then return end
-    if not statsData.Race or statsData.Race == "" then
-        table.insert(warnings, "Missing or empty Race")
-    end
-    if not statsData.BodyType then
-        table.insert(warnings, "Missing BodyType")
-    end
-    if not statsData.BodyShape then
-        table.insert(warnings, "Missing BodyShape")
-    end
+    if not statsData.Race or statsData.Race == "" then table.insert(warnings, "Missing or empty Race") end
+    if not statsData.BodyType then table.insert(warnings, "Missing BodyType") end
+    if not statsData.BodyShape then table.insert(warnings, "Missing BodyShape") end
 end
 
 local function appendAppearanceWarnings(warnings, appearanceData)
@@ -287,7 +257,7 @@ end
 
 --- Validates and logs any missing or problematic fields in a preset
 ---@param preset Preset
----@return table warnings -- Array of warning messages
+---@return string[] warnings -- Array of warning messages
 function Preset.GetWarnings(preset)
     local warnings = {}
 
@@ -312,10 +282,9 @@ end
 ---@return string? errorMessage
 function Preset.ExportToFile(preset, filePath)
     local jsonString, err = Preset.Serialize(preset, true)
-    if not jsonString then
-        return false, err
-    end
+    if not jsonString then return false, err end
 
+    -- Expected error: Ext.IO.SaveFile can throw on an I/O failure.
     local success, writeErr = pcall(function()
         Ext.IO.SaveFile(filePath, jsonString)
     end)
@@ -335,28 +304,13 @@ end
 function Preset.SaveUserPreset(preset, targetEntity)
     -- Validate preset first
     local valid, err = Preset.Validate(preset)
-    if not valid then
-        return false, "Validation failed: " .. tostring(err)
-    end
+    if not valid then return false, "Validation failed: " .. tostring(err) end
 
     -- Use PresetManager to save and register (handles both file and index)
-    if not (PresetManager and PresetManager.SaveUserPreset) then
-        return false, "PresetManager not available"
-    end
+    if not (PresetManager and PresetManager.SaveUserPreset) then return false, "PresetManager not available" end
 
     local success, regErr = PresetManager.SaveUserPreset(preset)
-    if not success then
-        return false, "Failed to register preset: " .. tostring(regErr)
-    end
-
-    -- -- Generate preset portrait if enabled and entity provided
-    -- if targetEntity and PresetFileManager and PresetFileManager.SavePresetPortrait then
-    --     local portraitSuccess, portraitErr = PresetFileManager:SavePresetPortrait(preset, targetEntity)
-    --     if not portraitSuccess then
-    --         CPFWarn(1, "Failed to save preset portrait: " .. tostring(portraitErr))
-    --         -- Don't fail the entire operation, just log the warning
-    --     end
-    -- end
+    if not success then return false, "Failed to register preset: " .. tostring(regErr) end
 
     return true, nil
 end
@@ -367,10 +321,8 @@ end
 ---@return Preset|nil preset
 ---@return string? errorCode
 function Preset.ImportFromFile(filePath, mode)
-    local data, err = JsonLayer:Load(filePath, mode)
-    if not data then
-        return nil, err
-    end
+    local data, err = JsonLayer:Load(filePath, mode or "user")
+    if not data then return nil, err end
 
     return Preset.FromTable(data)
 end
@@ -392,9 +344,7 @@ end
 function Preset.GetMods(preset)
     local mods = {}
 
-    if not preset or not preset.Dependencies then
-        return mods
-    end
+    if not preset or not preset.Dependencies then return mods end
 
     for _, depEntry in ipairs(preset.Dependencies) do
         for modUUID, modInfo in pairs(depEntry) do
@@ -402,7 +352,7 @@ function Preset.GetMods(preset)
                 Name = modInfo.ModName or "Unknown Mod",
                 UUID = modUUID,
                 IsLoaded = Ext.Mod.IsModLoaded(modUUID),
-                Resources = modInfo.Resources
+                Resources = modInfo.Resources,
             })
         end
     end

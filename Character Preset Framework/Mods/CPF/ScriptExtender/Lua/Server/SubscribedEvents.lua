@@ -11,7 +11,7 @@ function SubscribedEvents:SubscribeToEvents()
         end
     end
 
-    Ext.ModEvents.BG3MCM['MCM_Setting_Saved']:Subscribe(EHandlers.HandleMCMSettingChange)
+    Ext.ModEvents.BG3MCM["MCM_Setting_Saved"]:Subscribe(EHandlers.HandleMCMSettingChange)
 end
 
 return SubscribedEvents

@@ -18,14 +18,12 @@ end
 ---@return boolean isValid
 ---@return string? errorMessage
 function UuidValidator.ValidateUuidField(value, fieldPath, allowEmpty)
-    if value == nil or (allowEmpty and value == "") then
-        return true
-    end
-    
+    if value == nil or (allowEmpty and value == "") then return true end
+
     if not UuidValidator.IsValidUuid(value) then
         return false, string.format("Field '%s' must be a valid UUID, got: %s", fieldPath, tostring(value))
     end
-    
+
     return true
 end
 
@@ -36,18 +34,17 @@ end
 ---@return string? errorMessage
 function UuidValidator.ValidateUuidArray(values, fieldPath)
     if not values then return true end
-    
+
     if type(values) ~= "table" then
         return false, string.format("Field '%s' must be a table, got: %s", fieldPath, type(values))
     end
-    
+
+    ---@cast values table<integer, any>
     for i, value in ipairs(values) do
         local isValid, err = UuidValidator.ValidateUuidField(value, string.format("%s[%d]", fieldPath, i))
-        if not isValid then
-            return false, err
-        end
+        if not isValid then return false, err end
     end
-    
+
     return true
 end
 

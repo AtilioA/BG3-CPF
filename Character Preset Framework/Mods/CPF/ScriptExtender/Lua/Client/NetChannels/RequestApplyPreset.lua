@@ -10,7 +10,7 @@ function RequestApplyPreset(characterUuid, presetPayload, options)
     local requestData = {
         CharacterUuid = characterUuid,
         Preset = presetPayload,
-        DryRun = options.DryRun or false
+        DryRun = options.DryRun or false,
     }
 
     -- Send request to server
@@ -21,13 +21,9 @@ function RequestApplyPreset(characterUuid, presetPayload, options)
             --     IconManager:RequestPortraitUpdate(requestData.CharacterUuid)
             -- end
 
-            if options.OnSuccess then
-                options.OnSuccess(response)
-            end
+            if options.OnSuccess then options.OnSuccess(response) end
         else
-            if options.OnFailure then
-                options.OnFailure(response.Warnings, response)
-            end
+            if options.OnFailure then options.OnFailure(response.Warnings, response) end
         end
     end)
 

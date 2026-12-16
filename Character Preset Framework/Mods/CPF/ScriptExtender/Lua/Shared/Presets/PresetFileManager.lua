@@ -27,7 +27,7 @@ function PresetFileManager:_GetEntityForPortrait(targetEntity)
     end
 
     -- Case 2: Mirror mode - use mirror dummy
-    if targetEntity and CCA.HasDummy(targetEntity) then
+    if Ext.IsClient() and targetEntity and CCA.HasDummy(targetEntity) then
         local mirrorDummy = DummyClient.GetDummyForEntity(targetEntity)
         if mirrorDummy then
             CPFDebug(1, "Using mirror dummy for portrait")
@@ -52,9 +52,7 @@ function PresetFileManager:SavePresetPortrait(preset, targetEntity)
         return true, nil
     end
 
-    if not preset or not preset._id then
-        return false, "Invalid preset"
-    end
+    if not preset or not preset._id then return false, "Invalid preset" end
 
     -- Get the appropriate entity for portrait extraction
     local entity = self:_GetEntityForPortrait(targetEntity)
@@ -71,9 +69,10 @@ function PresetFileManager:SavePresetPortrait(preset, targetEntity)
 
     -- Generate filename for portrait
     local filename = string.format("CPF/%s_%s_preset_portrait.webp", preset.Name, preset._id)
-    CPFPrint(1, string.format("Saving preset portrait to: %s", filename))
+    CPFPrint(1, "Saving preset portrait to: %s", filename)
 
     -- Save the portrait using Ext.IO.SaveFile
+    -- Expected error: SaveFile throws on an I/O failure.
     local success, err = pcall(function()
         Ext.IO.SaveFile(filename, entity.CustomIcon.Icon)
     end)
@@ -93,12 +92,10 @@ end
 ---@return string? error
 ---@return string? filename The filename where the preset was saved
 function PresetFileManager:SaveUserPreset(preset)
-    if not preset or not preset._id then
-        return false, "Invalid preset", nil
-    end
+    if not preset or not preset._id then return false, "Invalid preset", nil end
 
     local filename = self:_GenerateFilename(preset)
-    CPFPrint(1, string.format("Saving user preset to: %s", filename))
+    CPFPrint(1, "Saving user preset to: %s", filename)
 
     -- Save the preset file
     local success, err = Preset.ExportToFile(preset, filename)
@@ -117,9 +114,7 @@ end
 ---@return string? error
 function PresetFileManager:LoadUserPreset(filename)
     local preset, err = Preset.ImportFromFile(filename)
-    if not preset then
-        return nil, "Failed to load preset: " .. tostring(err)
-    end
+    if not preset then return nil, "Failed to load preset: " .. tostring(err) end
     return preset, nil
 end
 
@@ -128,17 +123,14 @@ end
 ---@return boolean success
 ---@return string? error
 function PresetFileManager:ClearUserPresetFile(filename)
-    if not filename or filename == "" then
-        return false, "Missing preset filename"
-    end
+    if not filename or filename == "" then return false, "Missing preset filename" end
 
+    -- Expected error: SaveFile throws on an I/O failure.
     local success, err = pcall(function()
         Ext.IO.SaveFile(filename, "")
     end)
 
-    if not success then
-        return false, "Failed to clear preset file: " .. tostring(err)
-    end
+    if not success then return false, "Failed to clear preset file: " .. tostring(err) end
 
     return true, nil
 end
