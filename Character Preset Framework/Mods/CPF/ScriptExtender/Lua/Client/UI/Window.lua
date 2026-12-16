@@ -58,6 +58,7 @@ function Window:DrawSidebar(parent)
     -- Preset List - reactive group that updates when Presets changes
     local listChild = parent:AddChildWindow("PresetList")
 
+    local presetsTable = nil
     RenderHelper.CreateReactiveGroup(
         listChild,
         "PresetsList",
@@ -66,7 +67,7 @@ function Window:DrawSidebar(parent)
         ---@param records PresetRecord[]
         function(group, records)
             local presetsCW = group:AddChildWindow("PresetsCW")
-            local presetsTable = presetsCW:AddTable("PresetsTable", 1)
+            presetsTable = presetsCW:AddTable("PresetsTable", 1)
 
             presetsTable:AddColumn("Name", "WidthStretch")
             -- Add header row
@@ -136,12 +137,13 @@ function Window:DrawSidebar(parent)
                 btnImport.Label = importPrefix .. Loca.Get(Loca.Keys.UI_BUTTON_IMPORT)
 
                 -- Dumb button might not exist anymore
-                local ok, err = pcall(function()
+                -- bg3-lint: allow BG3-IGNORED-PCALL -- Late mode updates can target a destroyed button.
+                -- Expected error: the button can be destroyed before a late mode update arrives.
+                pcall(function()
                     if mode ~= "VIEW" and activeProfileButton then
                         activeProfileButton:SetColor("Button", UIColors.BUTTON)
                     end
                 end)
-                if not ok then CPFWarn(2, "Could not update active preset button: %s", tostring(err)) end
             end)
         end
     )
@@ -157,11 +159,12 @@ function Window:RenderCPF(window)
     if not statusText then
         statusText = window:AddText("")
         self.StatusText = statusText
+        statusText.TextWrapPos = 0
     end
-    statusText.TextWrapPos = 0
     statusText.Label = State.StatusMessage:GetValue() or ""
     State.StatusMessage:Subscribe(function(msg)
-        statusText.Label = msg or ""
+        local currentStatusText = self.StatusText --[[@as ExtuiText]]
+        currentStatusText.Label = msg or ""
     end)
 
     -- Main Layout Table
