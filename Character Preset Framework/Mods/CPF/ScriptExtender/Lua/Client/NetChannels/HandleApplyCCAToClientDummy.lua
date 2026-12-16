@@ -72,21 +72,23 @@ end
 ---@return CCStats|nil
 local function ExtractDummyStats(entity)
     -- Try ClientCCDummyDefinition first
-    local dummyDef = entity.ClientCCDummyDefinition
-    if dummyDef ~= nil then
-        return StatsFromDefinition(dummyDef --[[@as DummyStatsSource]])
+    if entity.ClientCCDummyDefinition then
+        local stats = StatsFromDefinition(entity.ClientCCDummyDefinition --[[@as DummyStatsSource]])
+        if stats then return stats end
     end
 
     -- Try ClientCCChangeAppearanceDefinition
     local clientChangeDef = entity.ClientCCChangeAppearanceDefinition
-    if clientChangeDef ~= nil then
-        return StatsFromDefinition(clientChangeDef.Definition --[[@as DummyStatsSource]])
+    if clientChangeDef and clientChangeDef.Definition then
+        local stats = StatsFromDefinition(clientChangeDef.Definition --[[@as DummyStatsSource]])
+        if stats then return stats end
     end
 
     -- Try CCChangeAppearanceDefinition
     local changeDef = entity.CCChangeAppearanceDefinition
-    if changeDef ~= nil then
-        return StatsFromDefinition(changeDef.Definition --[[@as DummyStatsSource]])
+    if changeDef and changeDef.Definition then
+        local stats = StatsFromDefinition(changeDef.Definition --[[@as DummyStatsSource]])
+        if stats then return stats end
     end
 
     return nil

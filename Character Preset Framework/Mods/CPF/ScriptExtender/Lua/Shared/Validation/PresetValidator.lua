@@ -196,8 +196,9 @@ function PresetValidator.ValidateDependencies(dependencies)
         end
     end
 
-    for _, missingMod in ipairs(missingMods) do
-        CPFWarn(1, "Preset has missing mod dependency: %s", missingMod)
+    if #missingMods > 0 then
+        -- bg3-lint: allow BG3-EAGER-LOG -- One aggregated warning; warn calls are off by default at level 1.
+        CPFWarn(1, "Preset has missing mod dependencies: %s", table.concat(missingMods, ", "))
     end
 
     return true

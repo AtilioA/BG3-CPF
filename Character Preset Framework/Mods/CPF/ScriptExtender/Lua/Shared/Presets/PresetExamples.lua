@@ -7,13 +7,13 @@ PresetExamples = {}
 ---@param entity EntityHandle
 ---@return Preset|nil
 function PresetExamples.CreatePresetFromEntity(entity)
-    local data = Preset.ExtractData(entity, true)
-    if not data then
-        CPFWarn(0, "Failed to extract preset data from entity")
+    local ccaData = CCA.CopyCharacterCreationAppearance(entity)
+    if not ccaData then
+        CPFWarn(0, "Failed to copy CCA data from entity")
         return nil
     end
 
-    local preset = Preset.Create("My Character", "PlayerName", "1.0", data)
+    local preset = Preset.Create("My Character", "PlayerName", "1.0", ccaData --[[@as PresetData]])
 
     return preset
 end
@@ -111,38 +111,32 @@ end
 --- Example: Create a sample preset manually (for testing without an entity)
 ---@return Preset
 function PresetExamples.CreateSamplePreset()
-    return {
+    ---@type any
+    local preset = {
         _id = "5e9e40609e564e25836a82569a81036e48bf",
-        SchemaVersion = Constants.PRESET_SCHEMA,
         Name = "Example Preset",
         Author = "Volitio",
         Version = "1.0",
         Data = {
-            CCStats = {
-                BodyShape = 0,
-                BodyType = 0,
-                Race = "0eb594cb-8820-4be6-a58d-8be7a1a98fba",
-                SubRace = "",
-            },
-            CCAppearance = {
-                AccessorySet = "",
-                Icon = "",
-                field_98 = "",
-                AdditionalChoices = { 1, 2 },
-                Elements = {},
-                EyeColor = "7eb2db1f-fa6b-4d46-8b1c-9d8a81b07c51",
-                HairColor = "a4b2c3d4-e5f6-7890-1234-567890abcdef",
-                SecondEyeColor = "",
-                SkinColor = "b5c6d7e8-f9a0-1234-5678-90abcdef1234",
-                Visuals = {
-                    "11111111-1111-1111-1111-111111111111",
-                    "22222222-2222-2222-2222-222222222222",
-                    "33333333-3333-3333-3333-333333333333",
-                },
+            AccessorySet = "",
+            Icon = "",
+            field_98 = "",
+            AdditionalChoices = { "Choice1", "Choice2" },
+            Elements = { "Element1", "Element2" },
+            EyeColor = "7eb2db1f-fa6b-4d46-8b1c-9d8a81b07c51",
+            HairColor = "a4b2c3d4-e5f6-7890-1234-567890abcdef",
+            SecondEyeColor = "",
+            SkinColor = "b5c6d7e8-f9a0-1234-5678-90abcdef1234",
+            Visuals = {
+                "Visual1",
+                "Visual2",
+                "Visual3",
             },
         },
         Dependencies = {},
     }
+    ---@cast preset Preset
+    return preset
 end
 
 --- Example: Test validation with various invalid presets
@@ -178,7 +172,7 @@ function PresetExamples.TestValidation()
     -- Test 5: Invalid Data.Elements type
     ---@type table<string, any>
     local badElements = Table.deepcopy(validPreset)
-    badElements.Data.CCAppearance.Elements = "not a table"
+    badElements.Data.Elements = "not a table"
     valid, err = Preset.Validate(badElements)
     CPFPrint(0, "Invalid Elements type: " .. tostring(valid) .. " - " .. tostring(err))
 

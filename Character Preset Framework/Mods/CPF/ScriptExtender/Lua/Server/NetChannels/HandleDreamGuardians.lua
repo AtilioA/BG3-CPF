@@ -1,7 +1,6 @@
 ---Server-side handler for RequestDreamGuardians
 
 local PEER_ID_MASK = 0xffff0000
-local HOST_USER_INDEX = 1
 
 ---@class DreamGuardianData
 ---@field AvatarName string
@@ -62,7 +61,7 @@ end
 ---@return { Guardians: DreamGuardianData[] } response
 local function handleDreamGuardians(_, userId)
     -- Osiris user id of this peer
-    local osirisUserId = (userId & PEER_ID_MASK) | HOST_USER_INDEX
+    local osirisUserId = (userId & PEER_ID_MASK) | 1
 
     local guardians = {}
     for _, row in ipairs(Osi.DB_GLO_DaisyDreams_Relationships:Get(nil, nil)) do

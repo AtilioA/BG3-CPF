@@ -49,7 +49,12 @@ function VCLoca:GetTitleNameHandle(object)
     ---@type string|nil
     local name
     ---@type EntityHandle|nil
-    local entity = Ext.Entity.Get(object)
+    local entity = nil
+    if type(object) == "string" then
+        entity = Ext.Entity.Get(object)
+    else
+        entity = object --[[@as EntityHandle]]
+    end
     if entity ~= nil then
         if entity.DisplayName ~= nil then
             name = entity.DisplayName.UnknownKey.Handle.Handle

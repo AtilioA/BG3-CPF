@@ -123,10 +123,8 @@ function PresetDiscovery:RegisterPreset(preset, modName, context)
     end
 
     -- Add to index (for all presets, mod or user)
-    local source = modName
-    if modName == USER_SOURCE then source = USER_SOURCE end
     local filename = "" -- Mod presets don't have user-accessible filenames
-    PresetIndex.AddEntry(filename, preset._id, source)
+    PresetIndex.AddEntry(filename, preset._id, modName)
 
     CPFPrint(1, "Loaded preset '%s' from mod '%s' %s", preset.Name, modName, context)
     return true

@@ -19,14 +19,9 @@ function CreateModeHelpers.CreateInputField(group, labelKey, fieldName, presetDa
     input.Text = presetData[fieldName]
 
     local data = State.NewPresetData:GetValue() --[[@as NewPresetForm]]
+    local form = data --[[@as table<string, string>]]
     input.OnChange = function()
-        if fieldName == "Name" then
-            data.Name = input.Text
-        elseif fieldName == "Author" then
-            data.Author = input.Text
-        else
-            data.Version = input.Text
-        end
+        form[fieldName] = input.Text
     end
 
     input.OnDeactivate = function()

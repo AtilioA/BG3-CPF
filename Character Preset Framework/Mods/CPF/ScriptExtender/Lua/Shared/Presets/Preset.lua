@@ -321,7 +321,7 @@ end
 ---@return Preset|nil preset
 ---@return string? errorCode
 function Preset.ImportFromFile(filePath, mode)
-    local data, err = JsonLayer:Load(filePath, mode or "user")
+    local data, err = JsonLayer:Load(filePath, mode)
     if not data then return nil, err end
 
     return Preset.FromTable(data)

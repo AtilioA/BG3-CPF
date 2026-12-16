@@ -11,6 +11,9 @@ API._lastRegistryTableRef = nil
 ---@return boolean success
 ---@return string? error
 function API.EnsurePresetRegistryLoaded()
+    -- bg3-lint: allow BG3-REDUNDANT-GUARD -- API can be called before PresetRegistry is loaded.
+    if not PresetRegistry then return false, "PresetRegistry not initialized" end
+
     local recordsTable = PresetRegistry.GetAll()
     if API._lastRegistryTableRef ~= recordsTable then
         API._lastRegistryTableRef = recordsTable
@@ -23,6 +26,9 @@ function API.EnsurePresetRegistryLoaded()
     end
 
     if API._registryLoadAttempted then return true, nil end
+
+    -- bg3-lint: allow BG3-REDUNDANT-GUARD -- API can be called before PresetDiscovery is loaded.
+    if not PresetDiscovery or not PresetDiscovery.LoadPresets then return false, "PresetDiscovery not initialized" end
 
     API._registryLoadAttempted = true
     local loadedCount = PresetDiscovery:LoadPresets()

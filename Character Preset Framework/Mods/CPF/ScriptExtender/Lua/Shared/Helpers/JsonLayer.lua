@@ -20,7 +20,7 @@ end
 
 --- Loads a JSON file from the specified file path
 ---@param filePath string The file path of the JSON file to load
----@param mode string The mode to use when loading the file (default: "data")
+---@param mode? string The mode to use when loading the file
 ---@return table|nil data The parsed JSON data, or nil if the file could not be loaded or parsed
 ---@return string? errorCode Error code if loading failed
 function JsonLayer:Load(filePath, mode)

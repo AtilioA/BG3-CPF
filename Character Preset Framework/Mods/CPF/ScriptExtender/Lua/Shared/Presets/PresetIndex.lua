@@ -16,7 +16,7 @@ PresetIndex = {
 ---@return string? errorMessage Error message if loading failed
 function PresetIndex.Load()
     CPFDebug(2, "PresetIndex.Load: Loading from %s", PresetIndex.IndexFilePath)
-    local data, err = JsonLayer:Load(PresetIndex.IndexFilePath, "user")
+    local data, err = JsonLayer:Load(PresetIndex.IndexFilePath)
 
     if not data then
         if err == JsonLayer.ErrorCodes.FILE_NOT_FOUND then return {}, nil end

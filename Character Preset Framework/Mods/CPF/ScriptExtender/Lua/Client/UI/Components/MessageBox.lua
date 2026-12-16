@@ -188,10 +188,9 @@ function MessageBox:Show(parentGroup)
 end
 
 ---Adds an OK button to the popup
----@return ExtuiButton|nil The button object
+---@return ExtuiButton The button object
 function MessageBox:AddOkButton()
-    local popup = self.PopupDialog
-    if not popup then return nil end
+    local popup = self.PopupDialog --[[@as ExtuiPopup]]
     local buttonText = self.OkLabel or Loca.Get(Loca.Keys.UI_BUTTON_OK) or "OK"
     local button = popup:AddButton(buttonText)
     button.IDContext = self.ModUUID .. "_" .. self.ContextId .. "_OkButton"
@@ -208,10 +207,9 @@ end
 
 ---Adds a Cancel button to the popup
 ---@param sameLine boolean|nil Whether the button should be on the same line as the previous element
----@return ExtuiButton|nil The button object
+---@return ExtuiButton The button object
 function MessageBox:AddCancelButton(sameLine)
-    local popup = self.PopupDialog
-    if not popup then return nil end
+    local popup = self.PopupDialog --[[@as ExtuiPopup]]
     local buttonText = self.CancelLabel or Loca.Get(Loca.Keys.UI_BUTTON_CANCEL) or "Cancel"
     local button = popup:AddButton(buttonText)
     button.IDContext = self.ModUUID .. "_" .. self.ContextId .. "_CancelButton"
@@ -224,10 +222,9 @@ function MessageBox:AddCancelButton(sameLine)
 end
 
 ---Adds a Yes button to the popup
----@return ExtuiButton|nil The button object
+---@return ExtuiButton The button object
 function MessageBox:AddYesButton()
-    local popup = self.PopupDialog
-    if not popup then return nil end
+    local popup = self.PopupDialog --[[@as ExtuiPopup]]
     local buttonText = self.YesLabel or Loca.Get(Loca.Keys.UI_BUTTON_YES) or "Yes"
     local button = popup:AddButton(buttonText)
     button.IDContext = self.ModUUID .. "_" .. self.ContextId .. "_YesButton"
@@ -240,10 +237,9 @@ end
 
 ---Adds a No button to the popup
 ---@param sameLine boolean|nil Whether the button should be on the same line as the previous element
----@return ExtuiButton|nil The button object
+---@return ExtuiButton The button object
 function MessageBox:AddNoButton(sameLine)
-    local popup = self.PopupDialog
-    if not popup then return nil end
+    local popup = self.PopupDialog --[[@as ExtuiPopup]]
     local buttonText = self.NoLabel or Loca.Get(Loca.Keys.UI_BUTTON_NO) or "No"
     local button = popup:AddButton(buttonText)
     button.IDContext = self.ModUUID .. "_" .. self.ContextId .. "_NoButton"

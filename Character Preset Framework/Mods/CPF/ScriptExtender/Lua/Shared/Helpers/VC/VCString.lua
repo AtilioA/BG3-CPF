@@ -104,7 +104,7 @@ end
 
 --- Update a localized message with dynamic content
 ---@param handle string The handle of the localized message to update
----@param dynamicContent string The dynamic content to replace the placeholder with
+---@param dynamicContent any The dynamic content to replace the placeholder with
 ---@return string
 function VCString:UpdateLocalizedMessage(handle, dynamicContent)
     -- Store original message in a cache if not already stored
@@ -118,7 +118,7 @@ function VCString:UpdateLocalizedMessage(handle, dynamicContent)
     local originalMessage = self._originalMessages[handle]
 
     -- Escape '%' for safe gsub replacement
-    local safeContent = VCString:EscapeReplacement(dynamicContent)
+    local safeContent = VCString:EscapeReplacement(tostring(dynamicContent))
     -- Replace placeholder '[1]' with the dynamic content
     local updatedMessage = string.gsub(originalMessage, "%[1%]", safeContent)
 

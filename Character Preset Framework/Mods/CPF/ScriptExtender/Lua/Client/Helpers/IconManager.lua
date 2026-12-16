@@ -27,13 +27,11 @@
 
 ---@class IconManager
 --- Handles rendering and updating character portrait icons after preset application.
----@field System "ClientCharacterIconRender"
 ---@field VisualSetParams table<string, table>
 ---@field MaterialsParams table<string, table>
 ---@field MaterialPresetParams table<string, table>
 ---@field StatsOverrides table<string, string>
 IconManager = {
-    System = "ClientCharacterIconRender",
     VisualSetParams = {},
     MaterialsParams = {},
     MaterialPresetParams = {},
@@ -384,28 +382,6 @@ function IconManager:BuildRequestOverridesFromCharacterCreation(character, overr
     end
 end
 
----@param overrideType string
----@param overrides MaterialParameterPresetsContainer
----@return IconOverrideEntryList|nil
-local function GetOverrideGroup(overrideType, overrides)
-    if overrideType == "FloatOverrides" then
-        return overrides.FloatOverrides --[[@as IconOverrideEntryList]]
-    end
-    if overrideType == "Vec2Overrides" then
-        return overrides.Vec2Overrides --[[@as IconOverrideEntryList]]
-    end
-    if overrideType == "Vec3Overrides" then
-        return overrides.Vec3Overrides --[[@as IconOverrideEntryList]]
-    end
-    if overrideType == "Vec4Overrides" then
-        return overrides.Vec4Overrides --[[@as IconOverrideEntryList]]
-    end
-    if overrideType == "TextureOverrides" then
-        return overrides.TextureOverrides --[[@as IconOverrideEntryList]]
-    end
-    return nil
-end
-
 ---@param scriptParameter ResourceScriptMaterialParameterOverride
 ---@param overrides MaterialParameterPresetsContainer
 local function ApplyScriptParameterOverride(scriptParameter, overrides)
@@ -413,7 +389,8 @@ local function ApplyScriptParameterOverride(scriptParameter, overrides)
     if paramType == "" then return end
     local overrideType = PARAM_TYPE_OVERRIDE_TYPES[paramType]
     if overrideType == nil then return end
-    local overrideGroup = GetOverrideGroup(overrideType, overrides)
+    local overrideGroups = overrides --[[@as table<string, IconOverrideEntryList>]]
+    local overrideGroup = overrideGroups[overrideType]
     if overrideGroup == nil then return end
 
     local foundParam = false
@@ -601,14 +578,11 @@ function IconManager:AppendEquipmentItem(character, item, equipment)
     end
 
     if template ~= nil then
-        local templateId = originalTemplateId
-        if templateId ~= nil then
-            self:ApplyTemplateStatsFix(template, templateId)
-            equipment[#equipment + 1] = template.Name
-            equipment[#equipment + 1] = template.Stats
-            self:AppendItemColorOverrides(character, item, template)
-            return
-        end
+        self:ApplyTemplateStatsFix(template, originalTemplateId --[[@as FixedString]])
+        equipment[#equipment + 1] = template.Name
+        equipment[#equipment + 1] = template.Stats
+        self:AppendItemColorOverrides(character, item, template)
+        return
     end
 
     equipment[#equipment + 1] = item.Data.StatsId

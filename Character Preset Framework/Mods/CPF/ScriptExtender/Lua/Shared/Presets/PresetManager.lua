@@ -146,12 +146,11 @@ end
 ---@return string? error
 ---@return string? fileToCheck Path to inspect if neither the new nor the old contents could be verified
 function PresetManager.UpdateUserPreset(record, original, edited)
-    local indexData = record.indexData
+    local indexData = record.indexData --[[@as PresetIndexEntry]]
     if
         not PresetManager.CanEditUserPreset(record)
         or record.preset ~= original
         or edited._id ~= original._id
-        or not indexData
         or not matchesIndex(indexData)
     then
         return false, "Preset is no longer editable"
