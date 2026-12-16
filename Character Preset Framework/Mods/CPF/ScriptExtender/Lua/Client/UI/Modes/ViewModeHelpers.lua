@@ -214,7 +214,8 @@ local function _RenderEditor(group, record)
         local draft = State:PreparePresetEdit(original, name.Text, author.Text, version.Text, replace.Checked)
         if not draft then return end
 
-        local key = replace.Checked and Loca.Keys.UI_MSG_OVERWRITE_PRESET_CONFIRM or Loca.Keys.UI_MSG_EDIT_PRESET_CONFIRM
+        local key = Loca.Keys.UI_MSG_EDIT_PRESET_CONFIRM
+        if replace.Checked then key = Loca.Keys.UI_MSG_OVERWRITE_PRESET_CONFIRM end
         MessageBox:Create(title, Loca.Format(key, original.Name), MessageBoxMode.YesNo)
             :SetYesCallback(function() State:SavePresetEdit(record, original, draft) end)
             :Show(editor)

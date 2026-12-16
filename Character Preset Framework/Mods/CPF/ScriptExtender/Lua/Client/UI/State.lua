@@ -1,13 +1,14 @@
 local rx = Ext.Require("Lib/reactivex/_init.lua")
 
 local STATUS_MESSAGE_TIMEOUT = 3000
+local VIEW_MODE = "VIEW"
 
 ---@class CopySource
 ---@field Name string Combo label and default preset name
 ---@field Data PresetData? Nil for the controlled character, which is captured live
 
 local State = {
-    ViewMode = rx.BehaviorSubject.Create("VIEW"),
+    ViewMode = rx.BehaviorSubject.Create(VIEW_MODE),
     SelectedPreset = rx.BehaviorSubject.Create(nil),
     Presets = rx.BehaviorSubject.Create({}),
     StatusMessage = rx.BehaviorSubject.Create(""),
@@ -57,7 +58,7 @@ end
 function State:SetMode(mode)
     -- NOTE: there's a small bug causing view mode being set twice and cascading repeated logic
     -- Validate mode
-    if not (mode == "VIEW" or mode == "CREATE" or mode == "IMPORT") then
+    if not (mode == VIEW_MODE or mode == "CREATE" or mode == "IMPORT") then
         return
     end
 
@@ -125,7 +126,7 @@ function State:SelectPreset(record)
     if record and record.preset then
         self:SetStatus(Loca.Format(Loca.Keys.STATUS_SELECTED_PRESET, record.preset.Name))
     end
-    self:SetMode("VIEW")
+    self:SetMode(VIEW_MODE)
 end
 
 function State:UpdateCapturedData()
@@ -373,6 +374,7 @@ function State:PreparePresetEdit(original, name, author, version, replaceAppeara
     local draft = Table.deepcopy(original)
     draft.Name, draft.Author, draft.Version = name, author, version
     if replaceAppearance then
+        -- Expected error: capture fails when appearance data is incomplete.
         local ok, capture = pcall(captureForEdit, draft)
         if not ok or not capture then
             self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_CAPTURE_FAILED))
@@ -387,12 +389,20 @@ function State:PreparePresetEdit(original, name, author, version, replaceAppeara
 end
 
 function State:SavePresetEdit(record, original, draft)
-    if self.ViewMode:GetValue() ~= "VIEW" or self.SelectedPreset:GetValue() ~= record then return end
+    if self.ViewMode:GetValue() ~= VIEW_MODE or self.SelectedPreset:GetValue() ~= record then return end
+    -- Expected error: PresetManager.UpdateUserPreset can throw on I/O errors.
     local ok, saved, err, fileToCheck = pcall(PresetManager.UpdateUserPreset, record, original, draft)
     if not ok or not saved then
-        CPFWarn(0, "Failed to update preset: " .. tostring(ok and err or saved))
-        self:SetStatus(fileToCheck and Loca.Format(Loca.Keys.STATUS_EDIT_CHECK_FILE, fileToCheck)
-            or Loca.Get(Loca.Keys.STATUS_ERROR_EDIT_PRESET))
+        local reason = saved
+        if ok then reason = err end
+        CPFWarn(0, "Failed to update preset: %s", tostring(reason))
+        local status
+        if fileToCheck then
+            status = Loca.Format(Loca.Keys.STATUS_EDIT_CHECK_FILE, fileToCheck)
+        else
+            status = Loca.Get(Loca.Keys.STATUS_ERROR_EDIT_PRESET)
+        end
+        self:SetStatus(status)
         return
     end
 

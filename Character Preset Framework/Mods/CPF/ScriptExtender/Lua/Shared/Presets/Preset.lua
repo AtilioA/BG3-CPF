@@ -248,6 +248,43 @@ function Preset.ToCCATable(preset)
     return ccaTable
 end
 
+local function appendStatsWarnings(warnings, statsData)
+    if not statsData then return end
+    if not statsData.Race or statsData.Race == "" then
+        table.insert(warnings, "Missing or empty Race")
+    end
+    if not statsData.BodyType then
+        table.insert(warnings, "Missing BodyType")
+    end
+    if not statsData.BodyShape then
+        table.insert(warnings, "Missing BodyShape")
+    end
+end
+
+local function appendAppearanceWarnings(warnings, appearanceData)
+    if not appearanceData.EyeColor or appearanceData.EyeColor == "" then
+        table.insert(warnings, "Missing or empty EyeColor")
+    end
+    if not appearanceData.HairColor or appearanceData.HairColor == "" then
+        table.insert(warnings, "Missing or empty HairColor")
+    end
+    if not appearanceData.SkinColor or appearanceData.SkinColor == "" then
+        table.insert(warnings, "Missing or empty SkinColor")
+    end
+    if not appearanceData.Elements or #appearanceData.Elements == 0 then
+        table.insert(warnings, "Missing or empty Elements array")
+    end
+end
+
+local function appendVisualWarnings(warnings, appearanceData, preset)
+    if not appearanceData.Visuals or #appearanceData.Visuals == 0 then
+        table.insert(warnings, "Missing or empty Visuals array")
+        return
+    end
+    local warning = PresetValidator.GetVisualWarning(preset)
+    if warning then table.insert(warnings, warning) end
+end
+
 --- Validates and logs any missing or problematic fields in a preset
 ---@param preset Preset
 ---@return table warnings -- Array of warning messages
@@ -261,44 +298,9 @@ function Preset.GetWarnings(preset)
 
     ---@type CCAData
     local appearanceData = preset.Data.CCAppearance
-    local statsData = preset.Data.CCStats
-
-    -- Check Stats
-    if statsData then
-        if not statsData.Race or statsData.Race == "" then
-            table.insert(warnings, "Missing or empty Race")
-        end
-        if not statsData.BodyType then
-            table.insert(warnings, "Missing BodyType")
-        end
-        if not statsData.BodyShape then
-            table.insert(warnings, "Missing BodyShape")
-        end
-    end
-
-    -- Check Appearance
-    if not appearanceData.EyeColor or appearanceData.EyeColor == "" then
-        table.insert(warnings, "Missing or empty EyeColor")
-    end
-
-    if not appearanceData.HairColor or appearanceData.HairColor == "" then
-        table.insert(warnings, "Missing or empty HairColor")
-    end
-
-    if not appearanceData.SkinColor or appearanceData.SkinColor == "" then
-        table.insert(warnings, "Missing or empty SkinColor")
-    end
-
-    if not appearanceData.Visuals or #appearanceData.Visuals == 0 then
-        table.insert(warnings, "Missing or empty Visuals array")
-    else
-        local warning = PresetValidator.GetVisualWarning(preset)
-        if warning then table.insert(warnings, warning) end
-    end
-
-    if not appearanceData.Elements or #appearanceData.Elements == 0 then
-        table.insert(warnings, "Missing or empty Elements array")
-    end
+    appendStatsWarnings(warnings, preset.Data.CCStats)
+    appendAppearanceWarnings(warnings, appearanceData)
+    appendVisualWarnings(warnings, appearanceData, preset)
 
     return warnings
 end

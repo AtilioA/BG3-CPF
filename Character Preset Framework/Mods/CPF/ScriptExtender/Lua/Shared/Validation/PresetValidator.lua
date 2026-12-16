@@ -141,7 +141,7 @@ end
 function PresetValidator.GetVisualWarning(preset)
     local appearance = preset and preset.Data and preset.Data.CCAppearance
     local visuals = appearance and appearance.Visuals
-    if type(visuals) ~= "table" or not Ext.StaticData or not Ext.StaticData.Get then return nil end
+    if type(visuals) ~= "table" then return nil end
 
     local seen, unresolved = {}, {}
     for _, uuid in ipairs(visuals) do
