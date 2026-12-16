@@ -1,0 +1,72 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "Lua 5.3",
+  "workspace.library": [
+    "../BG3-lint/luals/bg3se/library/ExtIdeHelpers.lua",
+    "../BG3-lint/luals/bg3se/library/Osi.lua",
+    "../BG3-lint/luals/bg3se/library/MCMIdeHelpers.lua",
+    "../BG3-lint/luals/bg3se/library/BG3SESupplement.lua"
+  ],
+  "workspace.ignoreDir": [
+    ".git",
+    ".vscode",
+    "node_modules",
+    ".next",
+    "ignore",
+    "db",
+    "CPFPresetModGenerator",
+    "tests"
+  ],
+  "workspace.preloadFileSize": 10000,
+  "diagnostics.globals": [
+    "Osi",
+    "Ext"
+  ],
+  "diagnostics.libraryFiles": "Disable",
+  "diagnostics.workspaceRate": 25,
+  "diagnostics.workspaceDelay": 5000,
+  "diagnostics.severity": {
+    "code-after-break": "Error!",
+    "missing-return": "Warning",
+    "missing-return-value": "Error",
+    "unreachable-code": "Error",
+    "redundant-return-value": "Warning",
+    "need-check-nil": "Error!",
+    "return-type-mismatch": "Error"
+  },
+  "diagnostics.groupSeverity": {
+    "type-check": "Error",
+    "ambiguity": "Warning",
+    "await": "Warning",
+    "duplicate": "Warning",
+    "global": "Warning",
+    "luadoc": "Warning",
+    "redefined": "Warning",
+    "strict": "Warning",
+    "strong": "Warning",
+    "unbalanced": "Warning",
+    "unused": "Warning"
+  },
+  "diagnostics.unusedLocalExclude": [
+    "_*"
+  ],
+  "type.checkTableShape": true,
+  "type.inferParamType": true,
+  "hint.enable": true,
+  "type.weakUnionCheck": false,
+  "type.weakNilCheck": false,
+  "type.castNumberToInteger": false,
+  "diagnostics.groupFileStatus": {
+    "ambiguity": "Any",
+    "await": "Any",
+    "duplicate": "Any",
+    "global": "Any",
+    "luadoc": "Any",
+    "redefined": "Any",
+    "strict": "Any",
+    "strong": "Any",
+    "type-check": "Any",
+    "unbalanced": "Any",
+    "unused": "Any"
+  }
+}
