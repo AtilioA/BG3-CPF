@@ -168,7 +168,10 @@ function PresetDiscovery:_LoadNumberedUserPresets()
             if not PresetRegistry.Get(preset._id) then
                 if self:RegisterPreset(preset, "User", string.format("(Numbered: %01d)", i)) then
                     loadedCount = loadedCount + 1
-                    PresetIndex.AddEntry(filename, preset._id, "User")
+                    -- RegisterPreset ran before the numbered file was linked to its index entry.
+                    if PresetIndex.AddEntry(filename, preset._id, "User") then
+                        PresetRegistry.UpdateIndexData(preset._id)
+                    end
                 end
             else
                 CPFDebug(2, string.format("Preset %s already loaded, skipping numbered file %s", preset._id, filename))

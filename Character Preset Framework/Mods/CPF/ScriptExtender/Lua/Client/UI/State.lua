@@ -350,6 +350,57 @@ function State:SaveNewPreset()
     end
 end
 
+-- Never fall back to a cached character or Dream Guardian when overwriting an existing file.
+local function captureForEdit(draft)
+    local player = _C()
+    local data = player and Preset.ExtractData(player, true)
+    local stats = data and data.CCStats
+    local visuals = data and data.CCAppearance and data.CCAppearance.Visuals
+    if not stats or not UuidValidator.IsValidUuid(stats.Race) or stats.Race == Constants.NULL_UUID
+        or stats.BodyShape == nil or stats.BodyType == nil or not visuals or #visuals == 0 then
+        return nil
+    end
+    return Preset.Create(draft.Name, draft.Author, draft.Version, data)
+end
+
+--- Freeze the edits before confirmation. The original record stays untouched until the write succeeds.
+function State:PreparePresetEdit(original, name, author, version, replaceAppearance)
+    if not name:find("%S") or not version:find("%S") then
+        self:SetStatus(Loca.Get(Loca.Keys.STATUS_EDIT_FIELDS_REQUIRED))
+        return
+    end
+
+    local draft = Table.deepcopy(original)
+    draft.Name, draft.Author, draft.Version = name, author, version
+    if replaceAppearance then
+        local ok, capture = pcall(captureForEdit, draft)
+        if not ok or not capture then
+            self:SetStatus(Loca.Get(Loca.Keys.STATUS_ERROR_CAPTURE_FAILED))
+            return
+        end
+        draft.Data.CCAppearance = capture.Data.CCAppearance
+        draft.Data.CCStats = capture.Data.CCStats
+        draft.Dependencies = capture.Dependencies
+        draft.SchemaVersion = capture.SchemaVersion
+    end
+    return draft
+end
+
+function State:SavePresetEdit(record, original, draft)
+    if self.ViewMode:GetValue() ~= "VIEW" or self.SelectedPreset:GetValue() ~= record then return end
+    local ok, saved, err, fileToCheck = pcall(PresetManager.UpdateUserPreset, record, original, draft)
+    if not ok or not saved then
+        CPFWarn(0, "Failed to update preset: " .. tostring(ok and err or saved))
+        self:SetStatus(fileToCheck and Loca.Format(Loca.Keys.STATUS_EDIT_CHECK_FILE, fileToCheck)
+            or Loca.Get(Loca.Keys.STATUS_ERROR_EDIT_PRESET))
+        return
+    end
+
+    self:RefreshPresets()
+    self:SelectPreset(record)
+    self:SetStatus(Loca.Format(Loca.Keys.STATUS_PRESET_SAVED, draft.Name))
+end
+
 --- Mark a preset as archived
 ---@param record PresetRecord
 function State:ArchivePreset(record)

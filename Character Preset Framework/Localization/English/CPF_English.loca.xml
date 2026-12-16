@@ -76,6 +76,13 @@
     <content contentuid="hfd19df03e87b4ff7a1a15c54f491744d266c" version="1">Delete preset</content>
     <content contentuid="h05bf6fc3129b449ca8c3fe0e372506c8393g" version="1">Delete preset</content>
     <content contentuid="h46c2ba9b55a74667ac55a97cee0d6f373921" version="1">Delete preset '[1]'?&lt;br&gt;This cannot be undone.</content>
+    <content contentuid="h16cb6fcag8e6dg4b32ga85fg845880e4c20f" version="1">Edit preset</content>
+    <content contentuid="h5b807a1fg2d6eg404eg81dcg70e558ea34c2" version="1">Use my character’s current appearance, race and body</content>
+    <content contentuid="h55f4827ega50cg4e20gb4fbgc0c7b492f1bf" version="1">Update the existing file for '[1]'?&lt;br&gt;The saved appearance will not change.</content>
+    <content contentuid="he472ecc3g84ebg4926g8bedgb69a57eaf104" version="1">Overwrite '[1]' with your character’s current appearance, race and body?&lt;br&gt;This cannot be undone.</content>
+    <content contentuid="hedfaf8adg81ffg4c37g9500g14944dc9d57a" version="1">Enter a preset name and version.</content>
+    <content contentuid="h02ec401fgc335g4466g904egab20d51be351" version="1">Could not update the preset. Check whether the file has changed or is read-only.</content>
+    <content contentuid="ha8c99b8cg33f6g4c49gafe4gaeeca287148f" version="1">The write could not be verified. Check '[1]' before editing this preset again.</content>
     <content contentuid="hef5c19de8f3c4301aa68ac124e119b279c13" version="1">Visuals</content>
     <content contentuid="h88848f5c497a493195cd9450325909db6cc1" version="1">No data available.</content>
     <content contentuid="hf6f1da3cd40b4119acffc9c6513bd22f7514" version="1">This preset is not fully compatible with your character:&lt;br&gt;&lt;br&gt;- [1]&lt;br&gt;&lt;br&gt;This will cause issues with your character's appearance. Find a compatible preset or change your character with AEE instead.&lt;br&gt;Are you sure you want to proceed?</content>

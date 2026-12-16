@@ -173,7 +173,7 @@ function ViewModeHelpers.RenderHeader(group, record)
     local preset = record.preset
     local nameText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_NAME_VALUE, preset.Name or "Unknown"))
     nameText.TextWrapPos = 0
-    if record.indexData.source and string.lower(record.indexData.source) ~= 'user' then
+    if record.indexData and record.indexData.source and string.lower(record.indexData.source) ~= 'user' then
         local sourceText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_SOURCE_VALUE, record.indexData.source))
         sourceText.TextWrapPos = 0
     end
@@ -188,6 +188,41 @@ function ViewModeHelpers.RenderHeader(group, record)
     IDText.TextWrapPos = 0
 
     group:AddSeparator()
+end
+
+local function _RenderEditor(group, record)
+    if not PresetManager.CanEditUserPreset(record) then return end
+
+    local original = record.preset
+    local title = Loca.Get(Loca.Keys.UI_EDIT_PRESET)
+    local editor = group:AddCollapsingHeader(title .. "##" .. original._id)
+    editor.DefaultOpen = false
+
+    -- Keep these controls local: Create's asynchronous defaults must never change an edit.
+    local name = editor:AddInputText(Loca.Get(Loca.Keys.UI_LABEL_NAME))
+    local author = editor:AddInputText(Loca.Get(Loca.Keys.UI_LABEL_AUTHOR))
+    local version = editor:AddInputText(Loca.Get(Loca.Keys.UI_LABEL_VERSION))
+    local replace = editor:AddCheckbox(Loca.Get(Loca.Keys.UI_EDIT_REPLACE_APPEARANCE), false)
+    local function reset()
+        name.Text, author.Text, version.Text = original.Name, original.Author, original.Version
+        replace.Checked = false
+    end
+    reset()
+
+    local save = editor:AddButton(Loca.Get(Loca.Keys.UI_BUTTON_SAVE))
+    save.OnClick = function()
+        local draft = State:PreparePresetEdit(original, name.Text, author.Text, version.Text, replace.Checked)
+        if not draft then return end
+
+        local key = replace.Checked and Loca.Keys.UI_MSG_OVERWRITE_PRESET_CONFIRM or Loca.Keys.UI_MSG_EDIT_PRESET_CONFIRM
+        MessageBox:Create(title, Loca.Format(key, original.Name), MessageBoxMode.YesNo)
+            :SetYesCallback(function() State:SavePresetEdit(record, original, draft) end)
+            :Show(editor)
+    end
+
+    local cancel = editor:AddButton(Loca.Get(Loca.Keys.UI_BUTTON_CANCEL))
+    cancel.SameLine = true
+    cancel.OnClick = reset
 end
 
 function ViewModeHelpers.RenderActions(group, record, compatibilityInfo)
@@ -233,6 +268,7 @@ function ViewModeHelpers.RenderActions(group, record, compatibilityInfo)
             State:ArchivePreset(record)
         end
         btnArchive.SameLine = true
+        _RenderEditor(group, record)
     end
 
     group:AddSeparator()

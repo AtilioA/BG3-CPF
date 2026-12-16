@@ -14,8 +14,13 @@ NetChannels.PresetCatalog:SetHandler(function(data)
         return
     end
 
+    local selected = State.SelectedPreset:GetValue()
     PresetRegistry.ReplaceAll(data.Records)
     State:RefreshPresets()
+    -- Rebind the detail pane and its Apply button without leaving Create or Import.
+    if selected and selected.preset then
+        State.SelectedPreset:OnNext(PresetRegistry.Get(selected.preset._id))
+    end
 end)
 
 Ext.Events.SessionLoaded:Subscribe(function()

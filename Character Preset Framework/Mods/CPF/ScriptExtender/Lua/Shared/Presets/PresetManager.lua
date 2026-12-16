@@ -1,5 +1,5 @@
 ---@class PresetManager
---- Service for managing user presets (Save, Archive, Unarchive, Delete)
+--- Service for managing user presets (Save, Edit, Archive, Unarchive, Delete)
 PresetManager = {}
 
 --- Saves a user preset, registers it, and updates the index
@@ -51,6 +51,88 @@ function PresetManager.SaveUserPreset(preset)
 
     CPFPrint(1, string.format("User preset '%s' registered successfully", preset.Name))
     return true, nil, filename
+end
+
+--- Guests browse the host's catalog; even a matching local ID is not permission to edit.
+---@param record PresetRecord
+---@return boolean
+function PresetManager.CanEditUserPreset(record)
+    local entry = record and record.indexData
+    return not Ext.IsServer() and Ext.Net.IsHost() and type(entry) == "table" and not entry.hidden
+        and (not entry.modName or entry.modName == "")
+        and record.preset ~= nil and entry.presetId == record.preset._id
+        and PresetRegistry.Get(entry.presetId) == record
+        and type(entry.source) == "string" and entry.source:lower() == "user"
+        and type(entry.filename) == "string" and entry.filename:match("^CPF/preset_[%w_.%-]+%.json$") ~= nil
+end
+
+-- The index can change while a confirmation is open. Neither the ID nor the file may be shared.
+local function matchesIndex(entry)
+    local found = false
+    for _, current in ipairs(PresetIndex.Load() or {}) do
+        if type(current) ~= "table" then return false end
+        local sameFile = type(current.filename) == "string"
+            and current.filename:gsub("\\", "/"):lower() == entry.filename:lower()
+        if current.presetId == entry.presetId or sameFile then
+            if found or current.presetId ~= entry.presetId or current.filename ~= entry.filename
+                or current.source ~= entry.source or current.modName ~= entry.modName or current.hidden then
+                return false
+            end
+            found = true
+        end
+    end
+    return found
+end
+
+-- SaveFile can return true even on a short write.
+local function saveVerified(filename, bytes)
+    return Ext.IO.SaveFile(filename, bytes) and Ext.IO.LoadFile(filename, "user") == bytes
+end
+
+--- Update in place: never generate a new filename on rename or rewrite the index.
+---@param record PresetRecord
+---@param original Preset Snapshot the editor was opened against
+---@param edited Preset
+---@return boolean success
+---@return string? error
+---@return string? fileToCheck Path to inspect if neither the new nor the old contents could be verified
+function PresetManager.UpdateUserPreset(record, original, edited)
+    if not PresetManager.CanEditUserPreset(record) or record.preset ~= original
+        or edited._id ~= original._id or not matchesIndex(record.indexData) then
+        return false, "Preset is no longer editable"
+    end
+
+    local json, err = Preset.Serialize(edited)
+    if not json then return false, err end
+
+    local filename = record.indexData.filename
+    local previous = Ext.IO.LoadFile(filename, "user")
+    local expected = Preset.Serialize(original)
+    if not previous or not expected then return false, "Cannot verify original preset" end
+    if previous ~= expected then
+        -- Allow differences in JSON formatting and legacy tint normalization, not changed values.
+        local ok, disk = pcall(Preset.Deserialize, previous)
+        if not ok or not disk or Preset.Serialize(disk) ~= expected then
+            return false, "Preset file changed or is unreadable"
+        end
+    end
+
+    if json == expected then return true end
+
+    local ok, saved = pcall(saveVerified, filename, json)
+    if not ok or not saved then
+        local loaded, actual = pcall(Ext.IO.LoadFile, filename, "user")
+        if loaded and actual == previous then return false, "Failed to write preset" end
+        -- Restore only a truncated prefix of our own write, never unrelated external changes.
+        if loaded and actual and #actual < #json and json:sub(1, #actual) == actual then
+            local restored, verified = pcall(saveVerified, filename, previous)
+            if restored and verified then return false, "Short write; restored original preset" end
+        end
+        return false, "Could not verify preset write", filename
+    end
+
+    record.preset = edited
+    return true
 end
 
 --- Archives a user preset
