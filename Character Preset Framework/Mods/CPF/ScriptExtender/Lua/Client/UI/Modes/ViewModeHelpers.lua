@@ -28,6 +28,39 @@ local ATTRIBUTE_KEYS = {
     { key = "Elements", locaKey = "RESOURCE_MATERIAL_OVERRIDE" },
 }
 
+---@param button ExtuiButton
+---@param enabled boolean
+local function _SetEditSaveButtonEnabled(button, enabled)
+    if enabled then
+        button:SetColor("Button", UIColors.COLOR_GREEN)
+        if StyleHelpers and StyleHelpers.EnableButton then
+            StyleHelpers.EnableButton(button)
+        else
+            button.Disabled = false
+        end
+    else
+        button:SetColor("Button", UIColors.BUTTON_DISABLED)
+        if StyleHelpers and StyleHelpers.DisableButton then
+            StyleHelpers.DisableButton(button)
+        else
+            button.Disabled = true
+        end
+    end
+end
+
+---@param editor ExtuiCollapsingHeader
+---@param labelKey string
+---@param text string
+---@return ExtuiInputText
+local function _AddLabeledInput(editor, labelKey, text)
+    local labelText = editor:AddText(Loca.Get(labelKey))
+    labelText.TextWrapPos = 0
+    local input = editor:AddInputText("")
+    input.SameLine = true
+    input.Text = text
+    return input
+end
+
 -- Format mod resources with filtering
 ---@param resources ModResource[]|nil
 ---@return string
@@ -150,9 +183,8 @@ local function _RenderInspectedValue(attrChild, label, inspected)
         if #inspected > 0 then
             local labelText = attrChild:AddText(label .. ":")
             labelText.TextWrapPos = 0
-            for _, line in
-                ipairs(inspected --[[@as string[] ]])
-            do
+            local lines = inspected --[[@as string[] ]]
+            for _, line in ipairs(lines) do
                 local lineText = attrChild:AddText("  - " .. line)
                 lineText.TextWrapPos = 0
             end
@@ -233,18 +265,38 @@ local function _RenderEditor(group, record)
     editor.DefaultOpen = false
 
     -- Keep these controls local: Create's asynchronous defaults must never change an edit.
-    local name = editor:AddInputText(Loca.Get(Loca.Keys.UI_LABEL_NAME))
-    local author = editor:AddInputText(Loca.Get(Loca.Keys.UI_LABEL_AUTHOR))
-    local version = editor:AddInputText(Loca.Get(Loca.Keys.UI_LABEL_VERSION))
+    local name = _AddLabeledInput(editor, Loca.Keys.UI_LABEL_NAME, original.Name)
+    local author = _AddLabeledInput(editor, Loca.Keys.UI_LABEL_AUTHOR, original.Author)
+    local version = _AddLabeledInput(editor, Loca.Keys.UI_LABEL_VERSION, original.Version)
     local replace = editor:AddCheckbox(Loca.Get(Loca.Keys.UI_EDIT_REPLACE_APPEARANCE), false)
+
+    local save = editor:AddButton(Loca.Get(Loca.Keys.UI_BUTTON_SAVE))
+
+    local function hasChanges()
+        return name.Text ~= original.Name
+            or author.Text ~= original.Author
+            or version.Text ~= original.Version
+            or replace.Checked
+    end
+
+    local function updateSaveState()
+        _SetEditSaveButtonEnabled(save, hasChanges())
+    end
+
     local function reset()
         name.Text, author.Text, version.Text = original.Name, original.Author, original.Version
         replace.Checked = false
+        updateSaveState()
     end
+
+    name.OnChange = updateSaveState
+    author.OnChange = updateSaveState
+    version.OnChange = updateSaveState
+    replace.OnChange = updateSaveState
     reset()
 
-    local save = editor:AddButton(Loca.Get(Loca.Keys.UI_BUTTON_SAVE))
     save.OnClick = function()
+        if not hasChanges() then return end
         local draft = State:PreparePresetEdit(original, name.Text, author.Text, version.Text, replace.Checked)
         if not draft then return end
 
@@ -259,8 +311,12 @@ local function _RenderEditor(group, record)
 
     local cancel = editor:AddButton(Loca.Get(Loca.Keys.UI_BUTTON_CANCEL))
     cancel.SameLine = true
-    cancel.OnClick = reset
+    cancel.OnClick = function()
+        reset()
+        editor:SetOpen(false, "Always")
+    end
 end
+
 ---@param group ExtuiGroup
 ---@param record PresetRecord
 ---@param compatibilityInfo CompatibilityInfo
