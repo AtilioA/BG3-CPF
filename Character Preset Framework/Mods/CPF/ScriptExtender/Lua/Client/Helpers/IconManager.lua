@@ -613,23 +613,6 @@ function IconManager:RequestPortraitUpdate(characterUuid)
             end
 
             self:SubmitRequest(request)
-
-            --- characters get added to the queue in sequential order of request.
-            --- as requests are processed and ClientCharacterIconResult components are created, pop the next character
-            ---@type Guid[]
-            local queue = {}
-            Ext.Entity.OnCreateDeferred("ClientCharacterIconResult", function(entity)
-                if #queue > 0 then
-                    local nextTarget = table.remove(queue, 1)
-                    NetChannels.IconUpdate:SendToServer({
-                        Icon = entity.ClientCharacterIconResult.Icon,
-                        Target = nextTarget
-                    })
-                    Ext.System.ClientCharacterIconRender.SessionCount = math.max(
-                        Ext.System.ClientCharacterIconRender.SessionCount - 1, 0)
-                    CPFPrint(1, "IconManager: Portrait updated for " .. tostring(nextTarget))
-                end
-            end)
         end)
 
         if not success then
@@ -638,7 +621,7 @@ function IconManager:RequestPortraitUpdate(characterUuid)
     end)
 end
 
--- Auto-revert color edits after icon render completes
+-- Auto-revert color edits after icon render completes (registered once at module scope).
 Ext.Entity.OnCreateDeferred("ClientCharacterIconResult", function()
     IconManager:RevertColorEdits()
 end)

@@ -5,6 +5,57 @@ PresetDiscovery = {}
 -- Pattern for preset file paths
 PresetDiscovery.SinglePresetPathPattern = "Mods/%s/CPF_preset.json"
 PresetDiscovery.MultiPresetPathPattern = "Mods/%s/CPF_presets.json"
+PresetDiscovery.DiscoveryCachePath = "CPF/preset_discovery_cache.json"
+PresetDiscovery.DiscoveryCacheRevision = 1
+
+---@param loadOrder string[]
+---@return string identity
+---@return table[] modEntries
+local function buildLoadOrderIdentity(loadOrder)
+    local parts = {}
+    local modEntries = {}
+    for i = 1, #loadOrder do
+        local uuid = loadOrder[i]
+        local modData = Ext.Mod.GetMod(uuid)
+        local info = modData and modData.Info
+        local ver = "0"
+        if info and info.ModVersion and #info.ModVersion > 0 then
+            ver = table.concat(info.ModVersion, ".")
+        end
+        parts[i] = uuid .. "@" .. ver
+        if modData and info and info.Directory then
+            modEntries[#modEntries + 1] = modData
+        end
+    end
+    return table.concat(parts, ";"), modEntries
+end
+
+---@param identity string
+---@return table[]|nil cachedMods
+local function loadDiscoveryCache(identity)
+    local okRead, content = pcall(Ext.IO.LoadFile, PresetDiscovery.DiscoveryCachePath, "user")
+    if not okRead or not content or content == "" then return nil end
+    local okParse, data = pcall(Ext.Json.Parse, content)
+    if not okParse or type(data) ~= "table" then return nil end
+    if data.revision ~= PresetDiscovery.DiscoveryCacheRevision or data.identity ~= identity then
+        return nil
+    end
+    if type(data.mods) ~= "table" then return nil end
+    return data.mods
+end
+
+---@param identity string
+---@param cachedMods table[]
+local function saveDiscoveryCache(identity, cachedMods)
+    local payload = {
+        revision = PresetDiscovery.DiscoveryCacheRevision,
+        identity = identity,
+        mods = cachedMods,
+    }
+    pcall(function()
+        Ext.IO.SaveFile(PresetDiscovery.DiscoveryCachePath, Ext.Json.Stringify(payload, { Beautify = false }))
+    end)
+end
 
 --- Loads a preset file
 ---@param filePath string The file path to load
@@ -200,13 +251,42 @@ function PresetDiscovery:LoadPresets()
     if not loadOrder then
         CPFWarn(0, "Failed to get mod load order")
     else
-        -- Iterate through all mods in load order
-        for _, modUUID in ipairs(loadOrder) do
-            local modData = Ext.Mod.GetMod(modUUID)
-            if modData then
-                local count = self:LoadPresetsForMod(modData)
-                totalCount = totalCount + count
+        local identity, modEntries = buildLoadOrderIdentity(loadOrder)
+        local cachedMods = loadDiscoveryCache(identity)
+        if cachedMods then
+            for i = 1, #cachedMods do
+                local entry = cachedMods[i]
+                if entry and entry.dir then
+                    local modName = entry.name or entry.dir
+                    if entry.single then
+                        totalCount = totalCount + self:_LoadSinglePreset(modName, entry.dir)
+                    end
+                    if entry.multi then
+                        totalCount = totalCount + self:_LoadMultiplePresets(modName, entry.dir)
+                    end
+                end
             end
+        else
+            local discoveredMods = {}
+            for i = 1, #modEntries do
+                local modData = modEntries[i]
+                local modName = modData.Info.Name or modData.Info.Directory
+                local modDir = modData.Info.Directory
+                local singleCount = self:_LoadSinglePreset(modName, modDir)
+                local multiCount = self:_LoadMultiplePresets(modName, modDir)
+                local count = singleCount + multiCount
+                if count > 0 then
+                    CPFPrint(1, string.format("Loaded %d preset(s) from mod '%s'", count, modName))
+                    totalCount = totalCount + count
+                    discoveredMods[#discoveredMods + 1] = {
+                        name = modName,
+                        dir = modDir,
+                        single = singleCount > 0,
+                        multi = multiCount > 0,
+                    }
+                end
+            end
+            saveDiscoveryCache(identity, discoveredMods)
         end
     end
 
