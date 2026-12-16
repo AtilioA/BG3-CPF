@@ -11,33 +11,34 @@ local ResourceHelper = Ext.Require("Shared/Helpers/ResourceHelper.lua")
 ---@field ModName string
 ---@field Resources DependencyResource[]
 
--- Cache for reverse lookup: ResourceUUID -> ModUUID
-local resourceToModMap = {}
-local modUUIDToNameMap = {}
+-- nil means unbuilt; a completed scan can legitimately find no modded resources.
+local resourceToModMap, modUUIDToNameMap
 
 --- Builds the reverse lookup map for resources to mods
---- TODO: might need caching or postponing this for very large load orders (1000+ mods)
+---@return table<string, string> resourceOwners
+---@return table<string, string> modNames
 function DependencyScanner:_BuildReverseLookup()
-    if next(resourceToModMap) ~= nil then return end
-
+    local resourceOwners, modNames = {}, {}
     local modManager = Ext.Mod.GetModManager()
 
     for _, mod in pairs(modManager.AvailableMods) do
         if ModValidation:IsModRelevant(mod) then
             local modUUID = mod.Info.ModuleUUID
-            modUUIDToNameMap[modUUID] = mod.Info.Name
+            modNames[modUUID] = mod.Info.Name
 
             -- Scan all resource types for this mod
             for _, resourceType in ipairs(ResourceHelper.ResourceTypes) do
                 local resources = Ext.StaticData.GetByModId(resourceType, modUUID)
                 if resources then
                     for _, resourceUUID in pairs(resources) do
-                        resourceToModMap[resourceUUID] = modUUID
+                        resourceOwners[resourceUUID] = modUUID
                     end
                 end
             end
         end
     end
+
+    return resourceOwners, modNames
 end
 
 --- Gets details for a specific resource
@@ -51,12 +52,15 @@ end
 ---@param ccaData CharacterCreationAppearance
 ---@return table[]
 function DependencyScanner:GetDependencies(ccaData)
-    self:_BuildReverseLookup()
-
     local dependencies = {} -- Map<ModUUID, DependencyResource[]>
 
     local function checkResource(uuid)
         if not uuid or uuid == "" or uuid == Constants.NULL_UUID then return end
+
+        -- Publish both maps only after the full scan succeeds so a failed scan can retry.
+        if not resourceToModMap then
+            resourceToModMap, modUUIDToNameMap = self:_BuildReverseLookup()
+        end
 
         local modUUID = resourceToModMap[uuid]
         if modUUID then
