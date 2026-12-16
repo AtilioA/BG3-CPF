@@ -1,5 +1,3 @@
---- TODO: Use Ext.StaticData.Get("bc372dfb-3a0a-4fc4-a23d-068a12699d78", "CharacterCreationSharedVisual") to validate preset data
-
 ---@class PresetValidator
 --- Coordinates validation of preset objects by delegating to registered validators
 PresetValidator = {}
@@ -128,6 +126,38 @@ function PresetValidator.ValidateData(data)
     end
 
     return true
+end
+
+-- Match PresetInspector: character-specific and shared visuals use different banks.
+local function resolveVisual(uuid)
+    return Ext.StaticData.Get(uuid, "CharacterCreationAppearanceVisual")
+        or Ext.StaticData.Get(uuid, "CharacterCreationSharedVisual")
+end
+
+--- Visual availability depends on the current load order, not the preset format.
+--- Check only when collecting warnings, never during import or registry validation.
+---@param preset Preset
+---@return string? warning
+function PresetValidator.GetVisualWarning(preset)
+    local appearance = preset and preset.Data and preset.Data.CCAppearance
+    local visuals = appearance and appearance.Visuals
+    if type(visuals) ~= "table" or not Ext.StaticData or not Ext.StaticData.Get then return nil end
+
+    local seen, unresolved = {}, {}
+    for _, uuid in ipairs(visuals) do
+        local id = UuidValidator.IsValidUuid(uuid) and uuid:lower()
+        if id and id ~= Constants.NULL_UUID and not seen[id] then
+            seen[id] = true
+            -- An unavailable bank is not evidence that the visual is missing.
+            local ok, visual = pcall(resolveVisual, id)
+            if ok and visual == nil then
+                table.insert(unresolved, id)
+            end
+        end
+    end
+
+    if #unresolved == 0 then return nil end
+    return Loca.Format(Loca.Keys.WARN_UNRESOLVED_VISUALS, #unresolved, unresolved[1])
 end
 
 --- Validates the Dependencies section of a preset

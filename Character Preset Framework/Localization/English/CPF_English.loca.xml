@@ -106,6 +106,8 @@
     <content contentuid="h5939b98d351d421bbc40fa1c2663778c6a80" version="1">Body Type mismatch: Preset uses [1], Character uses [2].</content>
     <content contentuid="h5ef070cb861841f8b1e3fb40bf9b0d40c915" version="1">Race mismatch: Preset uses [1], Character uses [2].</content>
     <content contentuid="h644622bd0418440b9a5d5efb4a5f68221bfe" version="1">Subrace mismatch: Preset uses [1], Character uses [2].</content>
+    <content contentuid="h90e68ecag16b3g452dgad92g7c32c84d9b79" version="1">Some appearance details may be missing. Unresolved visuals: [1] (first ID: [2]).</content>
+    <content contentuid="hb6872618gd903g4729gbf61g7d5fa98a6bb0" version="1">- [1]&lt;br&gt;&lt;br&gt;Apply this preset anyway?</content>
     <content contentuid="h30640f00f0584cf8a5062646bb57d5807cgd" version="1">None</content>
     <content contentuid="h12fc8ad09fc44da381f05bf59ae1f1f4fffb" version="1">Medium</content>
     <content contentuid="h140f8c18cb4d440eb07df9488f6789a4249f" version="1">Auto-save preset portrait</content>

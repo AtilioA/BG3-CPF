@@ -59,14 +59,15 @@ local function _CollectWarnings(compatibilityInfo)
 end
 
 -- Show apply confirmation
-local function _ShowApplyConfirmation(group, record, warnings)
+local function _ShowApplyConfirmation(group, record, compatibilityInfo)
+    local warnings = _CollectWarnings(compatibilityInfo)
     if #warnings == 0 then
         State:ApplyPreset(record)
         return
     end
 
     local msg = Loca.Format(
-        Loca.Keys.UI_MSG_COMPATIBILITY_WARNING,
+        compatibilityInfo.ConfirmationKey,
         table.concat(warnings, "\n- ")
     )
 
@@ -113,8 +114,7 @@ local function _CreateApplyButton(group, record, compatibilityInfo)
     local btnApply = group:AddButton(Loca.Get(Loca.Keys.UI_BUTTON_APPLY))
     btnApply:SetColor("Button", UIColors.COLOR_GREEN)
     btnApply.OnClick = function()
-        local warnings = _CollectWarnings(compatibilityInfo)
-        _ShowApplyConfirmation(group, record, warnings)
+        _ShowApplyConfirmation(group, record, compatibilityInfo)
     end
     return btnApply
 end
@@ -143,15 +143,23 @@ function ViewModeHelpers.GetCompatibilityInfo(preset)
     local allMods = {}
     local missingMods = {}
     local player = _C()
+    local confirmationKey = Loca.Keys.UI_MSG_COMPATIBILITY_WARNING
 
     if PresetCompatibility and player then
         warnings = PresetCompatibility.Check(preset, player)
+        local visualWarning = PresetValidator.GetVisualWarning(preset)
+        if visualWarning then
+            -- An unresolved resource does not imply a race or body mismatch.
+            if #warnings == 0 then confirmationKey = Loca.Keys.UI_MSG_APPLY_WITH_VISUAL_WARNING end
+            table.insert(warnings, visualWarning)
+        end
         allMods = Preset.GetMods(preset)
         missingMods = PresetCompatibility.CheckMods(preset)
     end
 
     return {
         Warnings = warnings,
+        ConfirmationKey = confirmationKey,
         AllMods = allMods,
         MissingMods = missingMods,
     }

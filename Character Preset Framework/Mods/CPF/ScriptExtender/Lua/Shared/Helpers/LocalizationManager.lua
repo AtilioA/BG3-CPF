@@ -131,11 +131,13 @@ LocalizationManager.Keys = {
     RESOURCE_EQUIPMENT_ICON = "hefc36cdda0a84b8590d2ad967c206cac657b",
     RESOURCE_ICON_SETTINGS = "hd95b57162db648b099f1113aa2dce3cf2d7a",
 
-    -- PresetCompatibility.lua Warnings
+    -- Preset compatibility and validation warnings
     COMPAT_WARN_BODY_SHAPE = "hb068d9f9741b4a4ba72211c599bccf5671b8",
     COMPAT_WARN_BODY_TYPE = "h5939b98d351d421bbc40fa1c2663778c6a80",
     COMPAT_WARN_RACE = "h5ef070cb861841f8b1e3fb40bf9b0d40c915",
     COMPAT_WARN_SUBRACE = "h644622bd0418440b9a5d5efb4a5f68221bfe",
+    WARN_UNRESOLVED_VISUALS = "h90e68ecag16b3g452dgad92g7c32c84d9b79",
+    UI_MSG_APPLY_WITH_VISUAL_WARNING = "hb6872618gd903g4729gbf61g7d5fa98a6bb0",
 
     -- Vanilla game localization handles
     VANILLA_FEMALE = "h4d28f1b3g3fb8g48d6ga015g7f6ef4a6ba7f",

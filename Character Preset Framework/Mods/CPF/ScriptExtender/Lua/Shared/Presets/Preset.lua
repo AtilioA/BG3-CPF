@@ -291,6 +291,9 @@ function Preset.GetWarnings(preset)
 
     if not appearanceData.Visuals or #appearanceData.Visuals == 0 then
         table.insert(warnings, "Missing or empty Visuals array")
+    else
+        local warning = PresetValidator.GetVisualWarning(preset)
+        if warning then table.insert(warnings, warning) end
     end
 
     if not appearanceData.Elements or #appearanceData.Elements == 0 then
