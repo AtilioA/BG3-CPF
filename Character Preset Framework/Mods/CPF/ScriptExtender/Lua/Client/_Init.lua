@@ -20,6 +20,11 @@ RequireFiles("Client/NetChannels/", {
     "_Init",
 })
 
+RequireFiles("Client/", {
+    "CCPresetApplier",
+    "CCChangePrompt",
+})
+
 RequireFiles("Client/UI/", {
     "_Init",
 })

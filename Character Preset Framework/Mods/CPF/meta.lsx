@@ -13,7 +13,7 @@
               <attribute id="Name" type="LSString" value="Mod Configuration Menu" />
               <attribute id="PublishHandle" type="uint64" value="0" />
               <attribute id="UUID" type="guid" value="755a8a72-407f-4f0d-9a33-274ac0f0b53d" />
-              <attribute id="Version64" type="int64" value="41236086235594752" />
+              <attribute id="Version64" type="int64" value="41658298700660736" />
             </node>
           </children>
         </node>

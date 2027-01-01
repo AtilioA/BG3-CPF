@@ -152,6 +152,9 @@ LocalizationManager.Keys = {
     UI_KEPT_MATERIALS = "h1c3c238bgfaa8g5481g8d4eg7f41bb9bf6d9",
 
     CC_WARN_BODY_CHANGE = "h200d2cf8g239ag45a3g89d4gebeaef14dbab",
+    CC_PROMPT_TITLE = "h39e5c390g5253g4097gb7d3g1f801f7da4ea",
+    CC_PROMPT_UNDO = "hb2febb44g7bc8g42b8gb2a1g9fb688901b17",
+    CC_PROMPT_DO_NOT_ASK = "h2a8fa699g12fcg452egb0c8gcbc840a9afaf",
     CC_ERROR_RACE = "hb98127b9gac47g4645g8fc6g649d2d59c7a7",
     CC_ERROR_BODY = "h8e91fe9cg81a7g42a3g9656gd2487f8cbea0",
     WARN_MISSING_COLORS = "haaf7d574g68ddg46afga0c9g4b7dd4d64e74",

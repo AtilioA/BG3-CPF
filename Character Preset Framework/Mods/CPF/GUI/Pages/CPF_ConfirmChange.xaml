@@ -1,0 +1,56 @@
+<ls:UIWidget x:Name="CPF_ConfirmChange"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ls="clr-namespace:ls;assembly=Code"
+             xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="2160" d:DesignWidth="3840"
+             ls:UIWidget.UseCustomDC="True"
+             ls:UIWidget.ContextName="CPF_ConfirmChange">
+    <ls:UIWidget.Template>
+        <ControlTemplate TargetType="ls:UIWidget">
+            <!-- Same frame, buttons and check box as the game's MessageBox.xaml. -->
+            <Grid Background="{StaticResource LS_PanelBackground}" Visibility="{Binding CPF_Visible, Converter={StaticResource BoolToVisibleConverter}, FallbackValue=Collapsed}">
+                <Grid VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <ls:LSNineSliceImage ImageSource="pack://application:,,,/Core;component/Assets/Messagebox/dialogBox.png"
+                                         Slices="0,196,0,224" Width="1424" Padding="0,160,0,222"
+                                         VerticalContentAlignment="Center">
+                        <StackPanel Margin="0,36,0,66">
+                            <TextBlock Text="{Binding CPF_Title}"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                       Margin="60,0,60,12"
+                                       FontSize="{StaticResource ScaledMassiveFontSize}"
+                                       Foreground="{StaticResource LS_tint100}"/>
+                            <TextBlock Text="{Binding CPF_Text}"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                       Margin="60,0"
+                                       FontSize="{StaticResource ScaledDefaultFontSize}"
+                                       Foreground="{StaticResource LS_accent100TxtColor}"/>
+                            <ls:LSToggleButton Style="{StaticResource TickBox}"
+                                               IsChecked="{Binding CPF_DoNotAskAgain, Mode=TwoWay}"
+                                               HorizontalAlignment="Center" Margin="0,28,0,20" Padding="12,0,0,0"
+                                               Focusable="False" SoundID="UI_HUD_Options_ToggleButton">
+                                <TextBlock Text="{Binding Source='h2a8fa699g12fcg452egb0c8gcbc840a9afaf', Converter={StaticResource TranslatedStringConverter}, FallbackValue='Do not ask again'}"
+                                           FontSize="{StaticResource ScaledDefaultFontSize}"
+                                           Foreground="{StaticResource LS_baseTxtColor}"/>
+                            </ls:LSToggleButton>
+                        </StackPanel>
+                    </ls:LSNineSliceImage>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                                Margin="0,0,0,154">
+                        <ls:LSButton Content="{Binding Source='h4fefda7199694bc78271c533da7cb00aa653', Converter={StaticResource TranslatedStringConverter}, FallbackValue='Apply'}"
+                                     Style="{StaticResource BlueButtonStyle}" Margin="-6,0"
+                                     BoundEvent="UIAccept" Command="{Binding CPF_ConfirmCommand}"
+                                     SoundID="UI_Shared_Accept"/>
+                        <ls:LSButton Content="{Binding Source='hfb0f1f1f85da401585ef720ab6d1ef0ef31d', Converter={StaticResource TranslatedStringConverter}, FallbackValue='Cancel'}"
+                                     Style="{StaticResource BrownButtonStyle}" Margin="-6,0"
+                                     BoundEvent="UICancel" Command="{Binding CPF_CancelCommand}"
+                                     SoundID="UI_Shared_Cancel"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </ControlTemplate>
+    </ls:UIWidget.Template>
+</ls:UIWidget>

@@ -1,0 +1,74 @@
+<ls:UIWidget x:Name="CPF_ConfirmChange_c"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ls="clr-namespace:ls;assembly=Code"
+             xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="2160" d:DesignWidth="3840"
+             ls:UIWidget.UseCustomDC="True"
+             ls:UIWidget.ContextName="CPF_ConfirmChange">
+    <ls:UIWidget.Template>
+        <ControlTemplate TargetType="ls:UIWidget">
+            <!-- Same panel, button hints and check box as the game's MessageBox_c.xaml. -->
+            <Grid Background="{StaticResource LS_PanelBackground}" Visibility="{Binding CPF_Visible, Converter={StaticResource BoolToVisibleConverter}, FallbackValue=Collapsed}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <b:Interaction.Triggers>
+                    <b:DataTrigger Binding="{Binding CPF_Visible}" Value="True">
+                        <ls:SetMoveFocusAction TargetName="CPF_ConfirmChange_c" FocusElement="CPF_DoNotAskAgain"
+                                               DeferFocusAction="True"/>
+                    </b:DataTrigger>
+                </b:Interaction.Triggers>
+
+                <ls:LSNineSliceImage Style="{StaticResource GenericControllerPanelBackground}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel Width="1300">
+                        <TextBlock Text="{Binding CPF_Title}"
+                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                   Margin="0,0,0,22"
+                                   FontSize="{StaticResource ScaledHugeFontSize}"
+                                   Foreground="{StaticResource LS_extraspecialTxtColor}"/>
+                        <TextBlock Text="{Binding CPF_Text}"
+                                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                   MaxWidth="1200" Margin="0,0,0,28"
+                                   FontSize="{StaticResource ScaledDefaultFontSize}"
+                                   Foreground="{StaticResource LS_accent100TxtColor}"/>
+                        <TextBlock Text="{Binding Source='h2a8fa699g12fcg452egb0c8gcbc840a9afaf', Converter={StaticResource TranslatedStringConverter}, FallbackValue='Do not ask again'}"
+                                   HorizontalAlignment="Center" Margin="0,0,0,4"
+                                   FontSize="{StaticResource ScaledDefaultFontSize}"
+                                   Foreground="{StaticResource LS_baseTxtColor}"/>
+                        <ls:LSToggleButton x:Name="CPF_DoNotAskAgain" Style="{StaticResource TickBox}"
+                                           IsChecked="{Binding CPF_DoNotAskAgain, Mode=TwoWay}"
+                                           HorizontalAlignment="Center"
+                                           Focusable="True" ls:MoveFocus.Focusable="True"
+                                           ls:Input.Event="UILeft" BoundEvent="UIRight" SoundID="UI_Shared_Hover">
+                            <b:Interaction.Triggers>
+                                <ls:GameInputTrigger BoundEvent="{Binding Path=(ls:Input.Event), ElementName=CPF_DoNotAskAgain}"
+                                                     FiredOn="ButtonUpAndDown">
+                                    <ls:KeyPressAction/>
+                                </ls:GameInputTrigger>
+                            </b:Interaction.Triggers>
+                        </ls:LSToggleButton>
+                    </StackPanel>
+                </ls:LSNineSliceImage>
+
+                <StackPanel Grid.Row="1" Style="{StaticResource ButtonHint.Container.Center}">
+                    <ls:LSButton Style="{StaticResource ControllerButton}"
+                                 DataContext="{Binding CPF_CurrentPlayer.UIData.InputEvents, Converter={StaticResource FindInputEventConverter}, ConverterParameter='UIAccept'}"
+                                 Content="{Binding Source='h4fefda7199694bc78271c533da7cb00aa653', Converter={StaticResource TranslatedStringConverter}, FallbackValue='Apply'}"
+                                 Command="{Binding DataContext.CPF_ConfirmCommand, RelativeSource={RelativeSource AncestorType={x:Type ls:UIWidget}}}"
+                                 SoundID="UI_Shared_Accept"/>
+                    <ls:LSButton Style="{StaticResource ControllerButton}"
+                                 DataContext="{Binding CPF_CurrentPlayer.UIData.InputEvents, Converter={StaticResource FindInputEventConverter}, ConverterParameter='UICancel'}"
+                                 Content="{Binding Source='hfb0f1f1f85da401585ef720ab6d1ef0ef31d', Converter={StaticResource TranslatedStringConverter}, FallbackValue='Cancel'}"
+                                 Command="{Binding DataContext.CPF_CancelCommand, RelativeSource={RelativeSource AncestorType={x:Type ls:UIWidget}}}"
+                                 SoundID="UI_Shared_Cancel"/>
+                </StackPanel>
+            </Grid>
+        </ControlTemplate>
+    </ls:UIWidget.Template>
+</ls:UIWidget>
