@@ -35,6 +35,10 @@ NetChannels.ApplyCCAToClientDummy = createChannel("ApplyCCAToClientDummy")
 ---@class IconUpdateChannel : ExtenderNetChannel
 NetChannels.IconUpdate = createChannel("IconUpdate")
 
+--- Asks the player to confirm a race or body change in Character Creation, and returns the answer
+---@class CCConfirmationChannel : ExtenderNetChannel
+NetChannels.CCConfirmation = createChannel("CCConfirmation")
+
 --- The host client's preset records, relayed by the server to every client
 ---@class PresetCatalogChannel : ExtenderNetChannel
 NetChannels.PresetCatalog = createChannel("PresetCatalog")
