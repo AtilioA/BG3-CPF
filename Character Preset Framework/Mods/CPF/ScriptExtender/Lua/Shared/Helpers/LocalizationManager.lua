@@ -151,6 +151,8 @@ LocalizationManager.Keys = {
     UI_KEEP_MATERIALS_HELP = "h86e1a7dag3e4fg5abag9210g6e2cb006860e",
     UI_KEPT_MATERIALS = "h1c3c238bgfaa8g5481g8d4eg7f41bb9bf6d9",
 
+    WARN_MISSING_COLORS = "haaf7d574g68ddg46afga0c9g4b7dd4d64e74",
+
     -- Vanilla game localization handles
     VANILLA_FEMALE = "h4d28f1b3g3fb8g48d6ga015g7f6ef4a6ba7f",
     VANILLA_MALE = "h76bd1643g7510g40a2g923bgd4150ceadbb2",

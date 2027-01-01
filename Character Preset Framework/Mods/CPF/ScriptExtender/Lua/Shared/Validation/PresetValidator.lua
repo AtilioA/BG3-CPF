@@ -76,6 +76,19 @@ local function validateAppearanceUuidFields(appearanceData)
     return true
 end
 
+---@param stats table<string, any>
+---@return boolean isValid
+---@return string? errorMessage
+local function validateStats(stats)
+    for field, expected in pairs({ Race = "string", SubRace = "string", BodyType = "number", BodyShape = "number" }) do
+        local value = stats[field]
+        if value ~= nil and type(value) ~= expected then
+            return false, string.format("Data.CCStats.%s must be a %s", field, expected)
+        end
+    end
+    return true
+end
+
 ---@param appearanceData any
 ---@return boolean isValid
 ---@return string? errorMessage
@@ -136,7 +149,10 @@ function PresetValidator.ValidateData(data)
         return false, "Data.CCAppearance must be a table"
     end
 
-    local isValid, err = validateAppearanceUuidFields(appearanceData)
+    local isValid, err = validateStats(data.CCStats)
+    if not isValid then return false, err end
+
+    isValid, err = validateAppearanceUuidFields(appearanceData)
     if not isValid then return false, err end
 
     return validateRegisteredFields(appearanceData)
@@ -175,6 +191,39 @@ function PresetValidator.GetMissingContent(appearance)
     return visuals, materials
 end
 
+---@param uuid string?
+---@param bank ExtResourceManagerType
+---@return boolean
+local function isColorInstalled(uuid, bank)
+    return not uuid or uuid == "" or uuid == Constants.NULL_UUID or Ext.StaticData.Get(uuid, bank) ~= nil
+end
+
+---@param appearance CCAData Must have passed ValidateData
+---@return string[] names
+local function getMissingColors(appearance)
+    ---@type string[]
+    local names = {}
+    if not isColorInstalled(appearance.SkinColor, "CharacterCreationSkinColor") then
+        table.insert(names, Loca.Get(Loca.Keys.RESOURCE_SKIN_COLOR))
+    end
+    if not isColorInstalled(appearance.HairColor, "CharacterCreationHairColor") then
+        table.insert(names, Loca.Get(Loca.Keys.RESOURCE_HAIR_COLOUR))
+    end
+    if
+        not isColorInstalled(appearance.EyeColor, "CharacterCreationEyeColor")
+        or not isColorInstalled(appearance.SecondEyeColor, "CharacterCreationEyeColor")
+    then
+        table.insert(names, Loca.Get(Loca.Keys.RESOURCE_EYE_COLOUR))
+    end
+    for index, element in ipairs(appearance.Elements or {}) do
+        -- A missing material is listed on its own.
+        if isMaterialInstalled(element.Material) and not isColorInstalled(element.Color, "ColorDefinition") then
+            table.insert(names, "#" .. index)
+        end
+    end
+    return names
+end
+
 ---@param appearance CCAData
 ---@return string[] warnings
 function PresetValidator.GetMissingContentWarnings(appearance)
@@ -184,6 +233,10 @@ function PresetValidator.GetMissingContentWarnings(appearance)
     if #visuals > 0 then table.insert(warnings, Loca.Format(Loca.Keys.WARN_MISSING_VISUALS, #visuals)) end
     if #materials > 0 then
         table.insert(warnings, Loca.Format(Loca.Keys.WARN_MISSING_MATERIALS, "#" .. table.concat(materials, ", #")))
+    end
+    local colors = getMissingColors(appearance)
+    if #colors > 0 then
+        table.insert(warnings, Loca.Format(Loca.Keys.WARN_MISSING_COLORS, table.concat(colors, ", ")))
     end
     return warnings
 end
