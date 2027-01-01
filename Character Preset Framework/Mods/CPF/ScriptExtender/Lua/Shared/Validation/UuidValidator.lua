@@ -27,16 +27,34 @@ function UuidValidator.ValidateUuidField(value, fieldPath, allowEmpty)
     return true
 end
 
+--- Reject sparse or keyed tables: ipairs stops at the first hole.
+---@param values table<string|integer, any>
+---@return boolean
+function UuidValidator.IsDenseArray(values)
+    local count, prefix = 0, 0
+    for _ in pairs(values) do
+        count = count + 1
+    end
+    for _ in ipairs(values) do
+        prefix = prefix + 1
+    end
+    return count == prefix
+end
+
 --- Validates an array of UUIDs
 ---@param values table Array of values to validate
 ---@param fieldPath string Path to the field for error messages
 ---@return boolean isValid
 ---@return string? errorMessage
 function UuidValidator.ValidateUuidArray(values, fieldPath)
-    if not values then return true end
+    if values == nil then return true end
 
     if type(values) ~= "table" then
         return false, string.format("Field '%s' must be a table, got: %s", fieldPath, type(values))
+    end
+
+    if not UuidValidator.IsDenseArray(values) then
+        return false, string.format("Field '%s' must be a dense array", fieldPath)
     end
 
     ---@cast values table<integer, any>

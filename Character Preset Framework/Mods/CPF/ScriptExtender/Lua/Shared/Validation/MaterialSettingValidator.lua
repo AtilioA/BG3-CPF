@@ -100,7 +100,7 @@ end
 ---@return boolean isValid
 ---@return string? errorMessage
 function MaterialSettingValidator.ValidateArray(elements, fieldPath)
-    if not elements then return true end
+    if elements == nil then return true end
 
     if type(elements) ~= "table" and type(elements) ~= "userdata" then
         return false, string.format("%s must be a table or userdata, got %s", fieldPath, type(elements))
@@ -114,6 +114,10 @@ function MaterialSettingValidator.ValidateArray(elements, fieldPath)
         if not converted then return false, string.format("Could not convert %s to a valid table", fieldPath) end
         ---@cast converted table<integer, any>
         elementsTable = converted
+    end
+
+    if not UuidValidator.IsDenseArray(elementsTable) then
+        return false, string.format("%s must be a dense array", fieldPath)
     end
 
     for i, element in ipairs(elementsTable) do

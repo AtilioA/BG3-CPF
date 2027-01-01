@@ -129,13 +129,12 @@ end
 ---@return boolean isValid
 ---@return string? errorMessage
 function PresetValidator.ValidateData(data)
-    if not data or not data.CCAppearance or not data.CCStats then return false, "Preset.Data cannot be nil" end
+    if not data or type(data.CCStats) ~= "table" then return false, "Data.CCStats must be a table" end
 
     local appearanceData = data.CCAppearance
-    local statsData = data.CCStats
-
-    -- Validate CCStats if present
-    if statsData and type(statsData) ~= "table" then return false, "Data.CCStats must be a table" end
+    if type(appearanceData) ~= "table" and type(appearanceData) ~= "userdata" then
+        return false, "Data.CCAppearance must be a table"
+    end
 
     local isValid, err = validateAppearanceUuidFields(appearanceData)
     if not isValid then return false, err end
