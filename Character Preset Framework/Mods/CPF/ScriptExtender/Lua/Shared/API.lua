@@ -142,6 +142,7 @@ local function resolveCharacterBucketKey(characterGuid)
     local normalizedRaceName = normalizeRaceBucketName(raceName)
     local maleBodyTypeEnum = Ext.Enums.BodyType.Male
     local isMale = (maleBodyTypeEnum and targetStats.BodyType == maleBodyTypeEnum) or (targetStats.BodyType == 0)
+    ---@type string
     local bodySuffix = "FEMALE"
     if isMale then bodySuffix = "MALE" end
     if targetStats.BodyShape == 1 then bodySuffix = "STRONG_" .. bodySuffix end
