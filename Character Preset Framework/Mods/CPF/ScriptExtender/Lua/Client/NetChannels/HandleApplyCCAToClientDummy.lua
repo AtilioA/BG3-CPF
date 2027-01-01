@@ -71,26 +71,22 @@ end
 ---@param entity EntityHandle
 ---@return CCStats|nil
 local function ExtractDummyStats(entity)
-    -- Try ClientCCDummyDefinition first
-    if entity.ClientCCDummyDefinition then
-        local stats = StatsFromDefinition(entity.ClientCCDummyDefinition --[[@as DummyStatsSource]])
-        if stats then return stats end
+    -- The client's ChangeAppearanceDefinitionBase has no Race/Subrace.
+    -- The shared FullRespecDefinition keeps those fields one level deeper.
+    ---@type EclCharacterCreationDummyDefinitionComponent|CharacterCreationBaseCharacterDefinition|nil
+    local def = entity.ClientCCDummyDefinition
+    if not def then
+        local change = entity.CCChangeAppearanceDefinition
+        def = change and change.Definition and change.Definition.Definition
     end
-
-    -- Try ClientCCChangeAppearanceDefinition
-    local clientChangeDef = entity.ClientCCChangeAppearanceDefinition
-    if clientChangeDef and clientChangeDef.Definition then
-        local stats = StatsFromDefinition(clientChangeDef.Definition --[[@as DummyStatsSource]])
-        if stats then return stats end
+    if def then
+        return {
+            BodyShape = def.BodyShape,
+            BodyType = def.BodyType,
+            Race = def.Race,
+            SubRace = def.Subrace,
+        }
     end
-
-    -- Try CCChangeAppearanceDefinition
-    local changeDef = entity.CCChangeAppearanceDefinition
-    if changeDef and changeDef.Definition then
-        local stats = StatsFromDefinition(changeDef.Definition --[[@as DummyStatsSource]])
-        if stats then return stats end
-    end
-
     return nil
 end
 
@@ -212,19 +208,16 @@ end
 local function handleApplyCCAToClientDummy(data, userId)
     CPFPrint(2, "Received request to apply preset data to client dummy")
 
+    local presetData = data.PresetData
+    if not presetData or not presetData.CCAppearance then
+        CPFPrint(2, "PresetData is missing CCAppearance")
+        return
+    end
+
     local photoModeDummies = Ext.Entity.GetAllEntitiesWithComponent("PhotoModeDummy")
     if data.ApplyStats or (photoModeDummies and #photoModeDummies > 0) then
         -- Reload visuals (photography race/body swap or photo mode). Thanks Focus for the tip!
         Ext.System.ClientVisual.ReloadAllVisuals = true
-    end
-    local presetData = data.PresetData
-    if not presetData then
-        CPFPrint(2, "No PresetData provided in request")
-        return
-    end
-    if not presetData.CCAppearance then
-        CPFPrint(2, "PresetData is missing CCAppearance")
-        return
     end
 
     -- Get all dummy entities
