@@ -151,6 +151,9 @@ LocalizationManager.Keys = {
     UI_KEEP_MATERIALS_HELP = "h86e1a7dag3e4fg5abag9210g6e2cb006860e",
     UI_KEPT_MATERIALS = "h1c3c238bgfaa8g5481g8d4eg7f41bb9bf6d9",
 
+    CC_WARN_BODY_CHANGE = "h200d2cf8g239ag45a3g89d4gebeaef14dbab",
+    CC_ERROR_RACE = "hb98127b9gac47g4645g8fc6g649d2d59c7a7",
+    CC_ERROR_BODY = "h8e91fe9cg81a7g42a3g9656gd2487f8cbea0",
     WARN_MISSING_COLORS = "haaf7d574g68ddg46afga0c9g4b7dd4d64e74",
 
     -- Vanilla game localization handles

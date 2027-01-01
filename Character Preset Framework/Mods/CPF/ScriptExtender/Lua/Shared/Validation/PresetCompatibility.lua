@@ -61,6 +61,102 @@ function PresetCompatibility.CheckStats(presetStats, targetStats)
     return warnings
 end
 
+---@param id string?
+---@return string? normalized nil when the ID is empty
+local function normalizeId(id)
+    if not id or id == "" or id == Constants.NULL_UUID then return nil end
+    return id:lower()
+end
+
+---@type table<string, boolean>?
+local offeredInCC
+
+---@param race string?
+---@param subRace string? nil matches any subrace
+---@return string
+local function raceKey(race, subRace)
+    return string.format("%s|%s", race, subRace)
+end
+
+---@param race string?
+---@param subRace string? nil matches any subrace
+---@param stats CCStats|ResourceCharacterCreationPreset
+---@return string
+local function bodyKey(race, subRace, stats)
+    return string.format("%s|%s|%s|%s", race, subRace, stats.BodyType, stats.BodyShape)
+end
+
+--- Every race and body that Character Creation has. Read once, because static data does not change in a session.
+---@return table<string, boolean>
+local function getOfferedInCC()
+    if offeredInCC then return offeredInCC end
+
+    offeredInCC = {}
+    ---@type Guid[]
+    local entryIds = Ext.StaticData.GetAll("CharacterCreationPreset")
+    for _, id in ipairs(entryIds) do
+        local entry = Ext.StaticData.Get(id, "CharacterCreationPreset") --[[@as ResourceCharacterCreationPreset]]
+        local race, subRace = normalizeId(entry.RaceUUID), normalizeId(entry.SubRaceUUID)
+        offeredInCC[raceKey(race)] = true
+        offeredInCC[raceKey(race, subRace)] = true
+        offeredInCC[bodyKey(race, nil, entry)] = true
+        offeredInCC[bodyKey(race, subRace, entry)] = true
+    end
+    return offeredInCC
+end
+
+--- Checks if Character Creation can switch the player to the preset's race and body
+---@param stats CCStats
+---@return string? reason Why it cannot
+function PresetCompatibility.CheckInCC(stats)
+    local dummy = CCA.GetCCDummy()
+    local current = dummy and dummy.ClientCCDummyDefinition
+    if not current then return nil end
+
+    local origin = Ext.StaticData.Get(current.Origin, "Origin") --[[@as ResourceOrigin?]]
+    local offered = getOfferedInCC()
+    local race, subRace = normalizeId(stats.Race), normalizeId(stats.SubRace)
+    local changesRace = race ~= normalizeId(current.Race)
+        or (subRace ~= nil and subRace ~= normalizeId(current.Subrace))
+    if (changesRace and origin and origin.LockRace) or not offered[raceKey(race, subRace)] then
+        return Loca.Get(Loca.Keys.CC_ERROR_RACE)
+    end
+
+    local changesBody = stats.BodyType ~= current.BodyType or stats.BodyShape ~= current.BodyShape
+    local isBodyOffered = offered[bodyKey(race, subRace, stats)]
+    if (changesBody and origin and origin.LockBody) or not isBodyOffered then
+        return Loca.Get(Loca.Keys.CC_ERROR_BODY)
+    end
+    return nil
+end
+
+--- Describes the race and body changes that applying the preset in Character Creation makes
+---@param stats CCStats
+---@return string? changes nil when nothing changes
+function PresetCompatibility.DescribeCCChanges(stats)
+    local data = CCA.ExtractFromCC()
+    if not data then return nil end
+
+    local current = data.CCStats
+    ---@type string[]
+    local parts = {}
+    if normalizeId(stats.Race) ~= normalizeId(current.Race) then
+        table.insert(parts, ValueSerializer.Serialize(stats.Race, "Race"))
+    end
+    local subRace = normalizeId(stats.SubRace)
+    if subRace and subRace ~= normalizeId(current.SubRace) then
+        table.insert(parts, ValueSerializer.Serialize(stats.SubRace, "Subrace"))
+    end
+    if stats.BodyType ~= current.BodyType then
+        table.insert(parts, ValueSerializer.Serialize(stats.BodyType, "BodyType"))
+    end
+    if stats.BodyShape ~= current.BodyShape then
+        table.insert(parts, ValueSerializer.Serialize(stats.BodyShape, "BodyShape"))
+    end
+    if #parts == 0 then return nil end
+    return Loca.Format(Loca.Keys.CC_WARN_BODY_CHANGE, table.concat(parts, ", "))
+end
+
 --- Checks if a preset is compatible with the target entity
 ---@param preset Preset
 ---@param targetEntity EntityHandle
@@ -72,6 +168,9 @@ function PresetCompatibility.Check(preset, targetEntity)
         CPFWarn(0, "PresetCompatibility.Check: Preset is missing CCStats")
         return warnings
     end
+
+    -- Character Creation can change race and body, so a mismatch alone is not a problem there.
+    if CCA.IsInCC() then return { PresetCompatibility.CheckInCC(preset.Data.CCStats) } end
 
     local targetStats = CCA.ResolveCharacterStats(targetEntity)
     if not targetStats then return warnings end

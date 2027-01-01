@@ -137,5 +137,8 @@
     <content contentuid="h5509ee41g04cfg5ee3g82abga811ab99cda9" version="1">Manter materiais do personagem</content>
     <content contentuid="h86e1a7dag3e4fg5abag9210g6e2cb006860e" version="1">Marque um item do preset para manter o material, a cor e os tons salvos no personagem nessa posição. Se uma tatuagem corporal impedir a confirmação, marque apenas o item correspondente e escolha a tatuagem no espelho.</content>
     <content contentuid="h1c3c238bgfaa8g5481g8d4eg7f41bb9bf6d9" version="1">Materiais do personagem mantidos nas posições: [1].</content>
+    <content contentuid="h200d2cf8g239ag45a3g89d4gebeaef14dbab" version="1">Seu personagem mudará para: [1].</content>
+    <content contentuid="hb98127b9gac47g4645g8fc6g649d2d59c7a7" version="1">A raça ou sub-raça do preset não está disponível.</content>
+    <content contentuid="h8e91fe9cg81a7g42a3g9656gd2487f8cbea0" version="1">O tipo corporal do preset não está disponível.</content>
     <content contentuid="haaf7d574g68ddg46afga0c9g4b7dd4d64e74" version="1">Cores não instaladas: [1].</content>
 </contentList>
