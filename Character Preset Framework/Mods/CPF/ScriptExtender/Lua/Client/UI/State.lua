@@ -499,6 +499,86 @@ function State:DeletePreset(record)
     self.SelectedPreset:OnNext(nil)
 end
 
+---@param result CCApplyResult
+---@param preset Preset?
+function State:_ReportCCResult(result, preset)
+    MCM.OpenMCMWindow()
+    -- The page lists the race and body changes that were just made.
+    self.SelectedPreset:OnNext(self.SelectedPreset:GetValue())
+    if not result.Success then
+        self:SetStatus(Loca.Format(Loca.Keys.STATUS_FAILED_APPLY_PRESET_WITH_WARNINGS, result.Error))
+        return
+    end
+    ---@type string?
+    local notApplied
+    if #result.NotApplied > 0 then
+        notApplied = Loca.Format(Loca.Keys.CC_WARN_NOT_APPLIED, table.concat(result.NotApplied, ", "))
+    end
+    if not preset then
+        local status = Loca.Get(Loca.Keys.STATUS_CC_UNDONE)
+        if notApplied then status = status .. " " .. notApplied end
+        self:SetStatus(status)
+        return
+    end
+
+    local warnings = PresetValidator.GetMissingContentWarnings(preset.Data.CCAppearance)
+    if notApplied then table.insert(warnings, notApplied) end
+    if #warnings == 0 then
+        self:SetStatus(Loca.Format(Loca.Keys.STATUS_APPLIED_PRESET, preset.Name))
+    else
+        self:SetStatus(
+            Loca.Format(Loca.Keys.STATUS_APPLIED_PRESET_WITH_WARNINGS, preset.Name, table.concat(warnings, "; "))
+        )
+    end
+end
+
+--- Apply a preset in Character Creation, after one confirmation if there is anything to confirm.
+---@param preset Preset
+---@param keepMaterials integer[]?
+---@param changes string? Race and body changes to confirm
+---@param warnings string[] Anything else to confirm
+function State:ApplyPresetInCC(preset, keepMaterials, changes, warnings)
+    local function apply()
+        CCPresetApplier.Apply(preset.Data, keepMaterials, function(result)
+            self:_ReportCCResult(result, preset)
+        end)
+    end
+
+    -- The window would cover the message box and the character.
+    MCM.CloseMCMWindow()
+    ---@param confirmed boolean
+    local function onAnswer(confirmed)
+        if confirmed then
+            apply()
+        else
+            MCM.OpenMCMWindow()
+        end
+    end
+    if #warnings > 0 then
+        if changes then table.insert(warnings, 1, changes) end
+        RequestCCConfirmation(
+            Loca.Format(Loca.Keys.UI_MSG_APPLY_WITH_WARNINGS, table.concat(warnings, "\n- ")),
+            onAnswer
+        )
+    elseif changes then
+        CCChangePrompt.Ask(preset.Name, changes, onAnswer)
+    else
+        apply()
+    end
+end
+
+function State:UndoApplyInCC()
+    -- Close first: a refused undo reports at once and opens the window again.
+    MCM.CloseMCMWindow()
+    local started = CCPresetApplier.Undo(function(result)
+        self:_ReportCCResult(result)
+    end)
+    if not started then
+        MCM.OpenMCMWindow()
+        self:SetStatus(Loca.Get(Loca.Keys.STATUS_CC_NOTHING_TO_UNDO))
+    end
+end
+
 ---@param record PresetRecord
 ---@param keepMaterials? integer[]
 function State:ApplyPreset(record, keepMaterials)

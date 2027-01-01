@@ -11,6 +11,8 @@ local ResourceHelper = Ext.Require("Shared/Helpers/ResourceHelper.lua")
 
 ---@class CompatibilityInfo
 ---@field Warnings string[]
+---@field CCChanges string? Race and body changes Character Creation will make
+---@field CCError string? Why Character Creation cannot apply the preset
 ---@field ConfirmationKey string
 ---@field AllMods ModDepInfo[]
 ---@field MissingMods string[]
@@ -115,6 +117,14 @@ end
 ---@param keepMaterials integer[]?
 local function _ShowApplyConfirmation(group, record, compatibilityInfo, keepMaterials)
     local warnings = _CollectWarnings(compatibilityInfo)
+    if CCA.IsInCC() then
+        if compatibilityInfo.CCError then
+            State:SetStatus(Loca.Format(Loca.Keys.STATUS_FAILED_APPLY_PRESET_WITH_WARNINGS, compatibilityInfo.CCError))
+            return
+        end
+        State:ApplyPresetInCC(record.preset, keepMaterials, compatibilityInfo.CCChanges, warnings)
+        return
+    end
     if #warnings == 0 then
         State:ApplyPreset(record, keepMaterials)
         return
@@ -142,24 +152,6 @@ local function _ShowDeleteConfirmation(group, record)
             State:DeletePreset(record)
         end)
         :Show(group)
-end
-
--- Create disabled apply button for CC
----@param group ExtuiGroup
----@return ExtuiButton
-local function _CreateDisabledApplyButton(group)
-    local ccWarning = group:AddText(Loca.Get(Loca.Keys.UI_WARN_CC_RESTRICTION))
-    ccWarning:SetColor("Text", UIColors.COLOR_RED)
-    ccWarning.TextWrapPos = 0
-
-    local btnApply = group:AddButton(Loca.Get(Loca.Keys.UI_BUTTON_CANNOT_APPLY))
-    if StyleHelpers and StyleHelpers.DisableButton then
-        StyleHelpers.DisableButton(btnApply)
-    else
-        btnApply.Disabled = true
-    end
-
-    return btnApply
 end
 
 -- Create active apply button
@@ -218,9 +210,16 @@ function ViewModeHelpers.GetCompatibilityInfo(preset)
     local missingMods = {}
     local player = _C()
     local confirmationKey = Loca.Keys.UI_MSG_COMPATIBILITY_WARNING
+    ---@type string?, string?
+    local ccChanges, ccError
 
     if PresetCompatibility and player then
         warnings = PresetCompatibility.Check(preset, player)
+        if CCA.IsInCC() then
+            ccError = warnings[1]
+            local stats = preset.Data.CCStats
+            if stats and not ccError then ccChanges = PresetCompatibility.DescribeCCChanges(stats) end
+        end
         -- Missing content does not imply a race or body mismatch.
         if #warnings == 0 then confirmationKey = Loca.Keys.UI_MSG_APPLY_WITH_WARNINGS end
         for _, warning in ipairs(PresetValidator.GetMissingContentWarnings(preset.Data.CCAppearance)) do
@@ -232,6 +231,8 @@ function ViewModeHelpers.GetCompatibilityInfo(preset)
 
     return {
         Warnings = warnings,
+        CCChanges = ccChanges,
+        CCError = ccError,
         ConfirmationKey = confirmationKey,
         AllMods = allMods,
         MissingMods = missingMods,
@@ -357,19 +358,18 @@ end
 ---@param group ExtuiGroup
 ---@param record PresetRecord
 function ViewModeHelpers.RenderActions(group, record)
-    -- Disable button in CC
-    local isInCC = CCA.IsInCC() and not Ext.Debug.IsDeveloperMode()
     ---@type ExtuiCheckbox[]
     local boxes = {}
-    ---@type ExtuiButton
-    local btnApply
-    if isInCC then
-        btnApply = _CreateDisabledApplyButton(group)
-    else
-        btnApply = _CreateApplyButton(group, record, boxes)
-    end
-
+    local btnApply = _CreateApplyButton(group, record, boxes)
     btnApply.SameLine = false
+
+    if CCA.IsInCC() then
+        local btnUndo = group:AddButton(Loca.Get(Loca.Keys.UI_BUTTON_UNDO_APPLY))
+        btnUndo.SameLine = true
+        btnUndo.OnClick = function()
+            State:UndoApplyInCC()
+        end
+    end
 
     local buttonSpacing = group:AddSpacing()
     buttonSpacing.SameLine = true
@@ -408,7 +408,7 @@ function ViewModeHelpers.RenderActions(group, record)
         _RenderEditor(group, record)
     end
 
-    if not isInCC then renderMaterialPicker(group, record.preset, boxes) end
+    renderMaterialPicker(group, record.preset, boxes)
     group:AddSeparator()
 end
 
@@ -435,6 +435,8 @@ end
 ---@param group ExtuiGroup
 ---@param compatibilityInfo CompatibilityInfo
 function ViewModeHelpers.RenderWarnings(group, compatibilityInfo)
+    if compatibilityInfo.CCChanges then group:AddText(compatibilityInfo.CCChanges).TextWrapPos = 0 end
+
     local warnings = compatibilityInfo.Warnings
     if #warnings == 0 then return end
 
