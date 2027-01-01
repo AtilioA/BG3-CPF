@@ -8,19 +8,19 @@ CCA = {}
 -- bg3-lint: allow BG3-MOVABLE -- Shared CCA.ExtractData calls it on both sides; returns false on server.
 function CCA.IsInCC()
     if Ext.IsServer() then return false end
-    local level = _C().Level
+    -- _C() is nil while the player controls no character.
+    local character = _C()
+    local level = character and character.Level
     if not level then return false end
     return level.LevelName == "SYS_CC_I"
 end
 
---- Returns the CC Dummy entity if in CC
+--- Returns the player's CC Dummy entity if in CC
 ---@return EntityHandle|nil
 function CCA.GetCCDummy()
     if not CCA.IsInCC() then return nil end
-    -- In CC, the dummy is usually the second entity with ClientCCDummyDefinition (?)
-    -- This may not be correct but seems to work; might not work for multiplayer.
-    local entities = Ext.Entity.GetAllEntitiesWithComponent("ClientCCDummyDefinition")
-    return entities and entities[2]
+    -- The Dream Guardian's dummy has ClientCCCompanionDefinition instead. Not tested in multiplayer.
+    return Ext.Entity.GetAllEntitiesWithComponent("ClientCCBaseDefinitionState")[1]
 end
 
 --- Return whether entity has a dummy in CC/Mirror
