@@ -112,7 +112,6 @@
     <content contentuid="h5939b98d351d421bbc40fa1c2663778c6a80" version="1">Body Type mismatch: Preset uses [1], Character uses [2].</content>
     <content contentuid="h5ef070cb861841f8b1e3fb40bf9b0d40c915" version="1">Race mismatch: Preset uses [1], Character uses [2].</content>
     <content contentuid="h644622bd0418440b9a5d5efb4a5f68221bfe" version="1">Subrace mismatch: Preset uses [1], Character uses [2].</content>
-    <content contentuid="h90e68ecag16b3g452dgad92g7c32c84d9b79" version="1">Some appearance details may be missing. Unresolved visuals: [1] (first ID: [2]).</content>
     <content contentuid="hb6872618gd903g4729gbf61g7d5fa98a6bb0" version="1">- [1]&lt;br&gt;&lt;br&gt;Apply this preset anyway?</content>
     <content contentuid="h30640f00f0584cf8a5062646bb57d5807cgd" version="1">None</content>
     <content contentuid="h12fc8ad09fc44da381f05bf59ae1f1f4fffb" version="1">Medium</content>
@@ -134,4 +133,10 @@
     <content contentuid="h8475755fafd546cb81b5079210029f09ae76" version="1">Copy appearance from</content>
     <content contentuid="h3ce17a93b63d4a7699b28338fe20e0a24f7b" version="1">Compatible with: [1]</content>
     <content contentuid="h2032d7ec1473443f81c0d7ff9a012fba7ff2" version="1">[1]'s [2]</content>
+    <content contentuid="hbc5703a4ga39fg5eb2gba88gf38d6379fda5" version="1">Visuals skipped because they are not installed: [1].</content>
+    <content contentuid="h25168a2bg661bg5b96ga93ag9cf682e02525" version="1">Materials skipped because they are not installed: [1]. The character keeps its own.</content>
+    <content contentuid="h44008cf0g659cg5270ga1e4gc4ab04a5ce22" version="1">The character has no readable material in slot [1]. No changes applied.</content>
+    <content contentuid="h5509ee41g04cfg5ee3g82abga811ab99cda9" version="1">Keep character materials</content>
+    <content contentuid="h86e1a7dag3e4fg5abag9210g6e2cb006860e" version="1">Check a preset entry to keep your character’s saved material, color and tints in that slot. If a body tattoo blocks Confirm, keep only its entry and select the tattoo manually in the mirror.</content>
+    <content contentuid="h1c3c238bgfaa8g5481g8d4eg7f41bb9bf6d9" version="1">Kept character material slots: [1].</content>
 </contentList>

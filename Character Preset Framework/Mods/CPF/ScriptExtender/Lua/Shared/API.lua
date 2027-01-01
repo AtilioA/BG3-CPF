@@ -302,9 +302,10 @@ function API.GetPresetsByCharacterTemplate(onlyAvailable)
     return buckets
 end
 
---- Validates that a preset ID exists in the registry.
+--- Validates that a preset ID exists in the registry and that the preset is well-formed.
 ---@param uuid GUIDSTRING The preset UUID to validate
----@return boolean valid True if the preset exists
+---@return boolean valid
+---@return string? reason
 function API.ValidatePresetId(uuid)
     local preset, _ = API.GetPreset(uuid)
     if not preset then return false end
@@ -335,7 +336,7 @@ end
 --- Applies a preset to an entity. Must be called from server context.
 ---@param entityUuid string The UUID of the target entity
 ---@param presetId string The UUID of the preset to apply
----@param options? {autoEnterMirror?: boolean} Optional apply behavior overrides
+---@param options? {autoEnterMirror?: boolean, keepMaterials?: integer[]} Optional 1-based material rows to keep from the target
 ---@return boolean success True if the preset was applied
 ---@return string? error Error message if application failed
 function API.ApplyPreset(entityUuid, presetId, options)
@@ -353,6 +354,7 @@ function API.ApplyPreset(entityUuid, presetId, options)
     local result = PresetApplication.Apply(entityUuid, preset, {
         checkAvailability = true,
         autoEnterMirror = options.autoEnterMirror == true,
+        keepMaterials = options.keepMaterials,
     })
 
     return result.Success, result.Error

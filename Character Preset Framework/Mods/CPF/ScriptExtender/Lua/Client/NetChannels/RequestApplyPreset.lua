@@ -1,7 +1,7 @@
 ---Sends ApplyPreset request to server and handles response
 ---@param characterUuid string
 ---@param presetPayload table
----@param options? {DryRun?: boolean, OnSuccess?: function, OnFailure?: function}
+---@param options? {DryRun?: boolean, OnSuccess?: function, OnFailure?: function, KeepMaterials?: integer[]}
 ---@return boolean requestSent
 function RequestApplyPreset(characterUuid, presetPayload, options)
     options = options or {}
@@ -10,6 +10,7 @@ function RequestApplyPreset(characterUuid, presetPayload, options)
     local requestData = {
         CharacterUuid = characterUuid,
         Preset = presetPayload,
+        KeepMaterials = options.KeepMaterials,
         DryRun = options.DryRun or false,
     }
 

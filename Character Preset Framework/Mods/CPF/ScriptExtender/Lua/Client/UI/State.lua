@@ -500,7 +500,8 @@ function State:DeletePreset(record)
 end
 
 ---@param record PresetRecord
-function State:ApplyPreset(record)
+---@param keepMaterials? integer[]
+function State:ApplyPreset(record, keepMaterials)
     if not record or not record.preset then return end
     local preset = record.preset
 
@@ -523,6 +524,7 @@ function State:ApplyPreset(record)
 
     -- Send request to server to apply preset
     RequestApplyPreset(playerUuid, preset, {
+        KeepMaterials = keepMaterials,
         OnSuccess = function(response)
             if response.Warnings and #response.Warnings > 0 then
                 self:SetStatus(

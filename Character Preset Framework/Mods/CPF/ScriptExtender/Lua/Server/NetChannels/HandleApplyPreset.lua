@@ -33,6 +33,7 @@ local function handleApplyPreset(data, userId)
         autoEnterMirror = MCM.Get("auto_enter_mirror"),
         logSuccess = true,
         applyStats = MCM.Get("apply_race_and_body"),
+        keepMaterials = data.KeepMaterials,
     })
 
     if not result.Success then

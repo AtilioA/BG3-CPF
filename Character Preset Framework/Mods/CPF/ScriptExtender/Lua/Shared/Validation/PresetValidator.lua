@@ -142,37 +142,50 @@ function PresetValidator.ValidateData(data)
     return validateRegisteredFields(appearanceData)
 end
 
--- Match PresetInspector: character-specific and shared visuals use different banks.
-local function resolveVisual(uuid)
-    return Ext.StaticData.Get(uuid, "CharacterCreationAppearanceVisual")
-        or Ext.StaticData.Get(uuid, "CharacterCreationSharedVisual")
+---@param uuid string
+---@return boolean
+local function isVisualInstalled(uuid)
+    return uuid == Constants.NULL_UUID
+        or Ext.StaticData.Get(uuid, "CharacterCreationAppearanceVisual") ~= nil
+        or Ext.StaticData.Get(uuid, "CharacterCreationSharedVisual") ~= nil
 end
 
---- Visual availability depends on the current load order, not the preset format.
---- Check only when collecting warnings, never during import or registry validation.
----@param preset Preset
----@return string? warning
-function PresetValidator.GetVisualWarning(preset)
-    local appearance = preset and preset.Data and preset.Data.CCAppearance
-    local visuals = appearance and appearance.Visuals
-    if type(visuals) ~= "table" then return nil end
+---@param uuid string?
+---@return boolean
+local function isMaterialInstalled(uuid)
+    return not uuid
+        or uuid == Constants.NULL_UUID
+        or Ext.StaticData.Get(uuid, "CharacterCreationAppearanceMaterial") ~= nil
+end
 
-    ---@type table<string, boolean>
-    local seen = {}
-    ---@type string[]
-    local unresolved = {}
-    for _, uuid in ipairs(visuals) do
-        local id = UuidValidator.IsValidUuid(uuid) and uuid:lower()
-        if id and id ~= Constants.NULL_UUID and not seen[id] then
-            seen[id] = true
-            -- An unavailable bank is not evidence that the visual is missing.
-            local ok, visual = pcall(resolveVisual, id)
-            if ok and visual == nil then table.insert(unresolved, id) end
-        end
+--- Find content missing from the current load order.
+--- Check only when warning or applying, never during import or registry validation.
+---@param appearance CCAData Must have passed ValidateData
+---@return integer[] visuals Positions in Visuals
+---@return integer[] materials Positions in Elements
+function PresetValidator.GetMissingContent(appearance)
+    ---@type integer[], integer[]
+    local visuals, materials = {}, {}
+    for index, uuid in ipairs(appearance.Visuals or {}) do
+        if not isVisualInstalled(uuid) then table.insert(visuals, index) end
     end
+    for index, element in ipairs(appearance.Elements or {}) do
+        if not isMaterialInstalled(element.Material) then table.insert(materials, index) end
+    end
+    return visuals, materials
+end
 
-    if #unresolved == 0 then return nil end
-    return Loca.Format(Loca.Keys.WARN_UNRESOLVED_VISUALS, #unresolved, unresolved[1])
+---@param appearance CCAData
+---@return string[] warnings
+function PresetValidator.GetMissingContentWarnings(appearance)
+    local visuals, materials = PresetValidator.GetMissingContent(appearance)
+    ---@type string[]
+    local warnings = {}
+    if #visuals > 0 then table.insert(warnings, Loca.Format(Loca.Keys.WARN_MISSING_VISUALS, #visuals)) end
+    if #materials > 0 then
+        table.insert(warnings, Loca.Format(Loca.Keys.WARN_MISSING_MATERIALS, "#" .. table.concat(materials, ", #")))
+    end
+    return warnings
 end
 
 --- Validates the Dependencies section of a preset

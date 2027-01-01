@@ -19,6 +19,7 @@ local ResourceHelper = Ext.Require("Shared/Helpers/ResourceHelper.lua")
 local ViewModeHelpers = {}
 
 -- Configuration
+local UNKNOWN = "Unknown"
 ---@type { key: "Visuals"|"EyeColor"|"HairColor"|"SkinColor"|"Elements", locaKey: string }[]
 local ATTRIBUTE_KEYS = {
     { key = "Visuals", locaKey = "UI_HEADER_VISUALS" },
@@ -111,10 +112,11 @@ end
 ---@param group ExtuiGroup
 ---@param record PresetRecord
 ---@param compatibilityInfo CompatibilityInfo
-local function _ShowApplyConfirmation(group, record, compatibilityInfo)
+---@param keepMaterials integer[]?
+local function _ShowApplyConfirmation(group, record, compatibilityInfo, keepMaterials)
     local warnings = _CollectWarnings(compatibilityInfo)
     if #warnings == 0 then
-        State:ApplyPreset(record)
+        State:ApplyPreset(record, keepMaterials)
         return
     end
 
@@ -122,7 +124,7 @@ local function _ShowApplyConfirmation(group, record, compatibilityInfo)
 
     MessageBox:Create(Loca.Get(Loca.Keys.UI_TITLE_COMPATIBILITY_WARNING), msg, MessageBoxMode.YesNo)
         :SetYesCallback(function()
-            State:ApplyPreset(record)
+            State:ApplyPreset(record, keepMaterials)
         end)
         :Show(group)
 end
@@ -163,13 +165,24 @@ end
 -- Create active apply button
 ---@param group ExtuiGroup
 ---@param record PresetRecord
----@param compatibilityInfo CompatibilityInfo
+---@param boxes ExtuiCheckbox[]
 ---@return ExtuiButton
-local function _CreateApplyButton(group, record, compatibilityInfo)
+local function _CreateApplyButton(group, record, boxes)
     local btnApply = group:AddButton(Loca.Get(Loca.Keys.UI_BUTTON_APPLY))
     btnApply:SetColor("Button", UIColors.COLOR_GREEN)
     btnApply.OnClick = function()
-        _ShowApplyConfirmation(group, record, compatibilityInfo)
+        -- The panel may predate resource loading or a change of character.
+        local info = ViewModeHelpers.GetCompatibilityInfo(record.preset)
+        -- Snapshot plain indices before opening the dialog, never pass widgets to the network.
+        ---@type integer[]?
+        local selected
+        for index, box in ipairs(boxes) do
+            if box.Checked then
+                selected = selected or {}
+                table.insert(selected, index)
+            end
+        end
+        _ShowApplyConfirmation(group, record, info, selected)
     end
     return btnApply
 end
@@ -190,7 +203,7 @@ local function _RenderInspectedValue(attrChild, label, inspected)
             end
         end
     else
-        if inspected ~= "" and not string.find(inspected, "Unknown") then
+        if inspected ~= "" and not string.find(inspected, UNKNOWN) then
             local inspectedText = attrChild:AddText(string.format("%s: %s", label, inspected))
             inspectedText.TextWrapPos = 0
         end
@@ -208,11 +221,10 @@ function ViewModeHelpers.GetCompatibilityInfo(preset)
 
     if PresetCompatibility and player then
         warnings = PresetCompatibility.Check(preset, player)
-        local visualWarning = PresetValidator.GetVisualWarning(preset)
-        if visualWarning then
-            -- An unresolved resource does not imply a race or body mismatch.
-            if #warnings == 0 then confirmationKey = Loca.Keys.UI_MSG_APPLY_WITH_VISUAL_WARNING end
-            table.insert(warnings, visualWarning)
+        -- Missing content does not imply a race or body mismatch.
+        if #warnings == 0 then confirmationKey = Loca.Keys.UI_MSG_APPLY_WITH_WARNINGS end
+        for _, warning in ipairs(PresetValidator.GetMissingContentWarnings(preset.Data.CCAppearance)) do
+            table.insert(warnings, warning)
         end
         allMods = Preset.GetMods(preset)
         missingMods = PresetCompatibility.CheckMods(preset)
@@ -235,19 +247,19 @@ function ViewModeHelpers.RenderHeader(group, record)
     end
 
     local preset = record.preset
-    local nameText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_NAME_VALUE, preset.Name or "Unknown"))
+    local nameText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_NAME_VALUE, preset.Name or UNKNOWN))
     nameText.TextWrapPos = 0
     if record.indexData and record.indexData.source and string.lower(record.indexData.source) ~= "user" then
         local sourceText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_SOURCE_VALUE, record.indexData.source))
         sourceText.TextWrapPos = 0
     end
-    local authorText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_AUTHOR_VALUE, preset.Author or "Unknown"))
+    local authorText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_AUTHOR_VALUE, preset.Author or UNKNOWN))
     authorText.TextWrapPos = 0
-    local versionText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_VERSION_VALUE, preset.Version or "Unknown"))
+    local versionText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_VERSION_VALUE, preset.Version or UNKNOWN))
     versionText:SetColor("Text", UIColors.COLOR_GRAY)
     versionText.TextWrapPos = 0
 
-    local IDText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_ID_VALUE, preset._id or "Unknown"))
+    local IDText = group:AddText(Loca.Format(Loca.Keys.UI_LABEL_ID_VALUE, preset._id or UNKNOWN))
     IDText:SetColor("Text", UIColors.COLOR_GRAY)
     IDText.TextWrapPos = 0
 
@@ -317,18 +329,44 @@ local function _RenderEditor(group, record)
     end
 end
 
+---@param id string?
+---@return string
+local function materialLabel(id)
+    if not id or id == Constants.NULL_UUID then return Loca.Get(Loca.Keys.VALUE_NONE) end
+    local name = ResourceHelper:GetResourceDetails(id, "CharacterCreationAppearanceMaterial")
+    if name == UNKNOWN or name == "" then return id end
+    return name
+end
+
+---@param group ExtuiGroup
+---@param preset Preset
+---@param boxes ExtuiCheckbox[]
+local function renderMaterialPicker(group, preset, boxes)
+    local elements = preset.Data.CCAppearance.Elements
+    if not elements or #elements == 0 then return end
+    local section = group:AddCollapsingHeader(Loca.Get(Loca.Keys.UI_KEEP_MATERIALS) .. "##" .. preset._id)
+    section.DefaultOpen = false
+    local hint = section:AddText(Loca.Get(Loca.Keys.UI_KEEP_MATERIALS_HELP))
+    hint.TextWrapPos = 0
+    for index, row in ipairs(elements) do
+        local label = string.format("#%d: %s", index, materialLabel(row.Material))
+        boxes[index] = section:AddCheckbox(label, false)
+    end
+end
+
 ---@param group ExtuiGroup
 ---@param record PresetRecord
----@param compatibilityInfo CompatibilityInfo
-function ViewModeHelpers.RenderActions(group, record, compatibilityInfo)
+function ViewModeHelpers.RenderActions(group, record)
     -- Disable button in CC
     local isInCC = CCA.IsInCC() and not Ext.Debug.IsDeveloperMode()
+    ---@type ExtuiCheckbox[]
+    local boxes = {}
     ---@type ExtuiButton
     local btnApply
     if isInCC then
         btnApply = _CreateDisabledApplyButton(group)
     else
-        btnApply = _CreateApplyButton(group, record, compatibilityInfo)
+        btnApply = _CreateApplyButton(group, record, boxes)
     end
 
     btnApply.SameLine = false
@@ -370,6 +408,7 @@ function ViewModeHelpers.RenderActions(group, record, compatibilityInfo)
         _RenderEditor(group, record)
     end
 
+    if not isInCC then renderMaterialPicker(group, record.preset, boxes) end
     group:AddSeparator()
 end
 

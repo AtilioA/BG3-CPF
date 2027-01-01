@@ -55,7 +55,23 @@ end
 
 ---@param entityUuid string
 ---@param preset Preset|table
----@param options? {checkAvailability?: boolean, collectWarnings?: boolean, autoEnterMirror?: boolean, logSuccess?: boolean, applyStats?: boolean}
+---@return table? errorResult
+local function validateRequest(entityUuid, preset)
+    if type(entityUuid) ~= "string" then
+        return buildError("INVALID_ENTITY_UUID", "Invalid parameter: entityUuid must be a string")
+    end
+    local valid, validationErr = Preset.Validate(preset)
+    if not valid then
+        return buildError("INVALID_PRESET", "Invalid preset: " .. tostring(validationErr), {
+            ValidationError = validationErr,
+        })
+    end
+    return nil
+end
+
+---@param entityUuid string
+---@param preset Preset|table
+---@param options? {checkAvailability?: boolean, collectWarnings?: boolean, autoEnterMirror?: boolean, logSuccess?: boolean, applyStats?: boolean, keepMaterials?: integer[]}
 ---@return table result
 function PresetApplication.Apply(entityUuid, preset, options)
     options = options or {}
@@ -64,17 +80,8 @@ function PresetApplication.Apply(entityUuid, preset, options)
         return buildError("INVALID_CONTEXT", "ApplyPreset must be called from server context")
     end
 
-    if type(entityUuid) ~= "string" then
-        return buildError("INVALID_ENTITY_UUID", "Invalid parameter: entityUuid must be a string")
-    end
-
-    local valid, validationErr = Preset.Validate(preset)
-    if not valid then
-        return buildError("INVALID_PRESET", "Invalid preset: " .. tostring(validationErr), {
-            ValidationError = validationErr,
-        })
-    end
-
+    local invalid = validateRequest(entityUuid, preset)
+    if invalid then return invalid end
     ---@cast preset Preset
 
     local warnings = {}
@@ -102,7 +109,12 @@ function PresetApplication.Apply(entityUuid, preset, options)
         })
     end
 
-    CCA.ApplyPresetData(entity, preset.Data, options.applyStats)
+    local accepted, reason = CCA.ApplyPresetData(entity, preset.Data, options.applyStats, options.keepMaterials)
+    if not accepted then return buildError("APPEARANCE_BLOCKED", reason) end
+
+    if options.collectWarnings and options.keepMaterials and #options.keepMaterials > 0 then
+        table.insert(warnings, Loca.Format(Loca.Keys.UI_KEPT_MATERIALS, table.concat(options.keepMaterials, ", ")))
+    end
 
     if options.applyStats then CCStatsApplier.ApplyToEntity(entity, preset.Data.CCStats) end
 

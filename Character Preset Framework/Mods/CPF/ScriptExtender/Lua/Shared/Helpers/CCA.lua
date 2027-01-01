@@ -181,31 +181,75 @@ function CCA.CopyCharacterCreationAppearance(entity)
     return data and data.CCAppearance
 end
 
+---@param entity EntityHandle
+---@param index integer
+---@return CharacterCreationAppearanceMaterialSetting?
+local function currentMaterial(entity, index)
+    local target = entity.CharacterCreationAppearance
+    local row = target and target.Elements[index]
+    if not row then return nil end
+    return Table.deepcopy(row) --[[@as CharacterCreationAppearanceMaterialSetting]]
+end
+
+-- Honor only explicit indices. Neither a slot number nor a shared passive distinguishes tattoos from scales.
+---@param entity EntityHandle
+---@param appearance CCAData Modified in place
+---@param keep integer[]
+---@return string? reason
+local function keepCurrentMaterials(entity, appearance, keep)
+    if type(keep) ~= "table" then return "keepMaterials must be an array" end
+    local rows = appearance.Elements or {}
+    for _, index in ipairs(keep) do
+        local row = rows[index] and currentMaterial(entity, index)
+        if not row then return Loca.Format(Loca.Keys.WARN_NO_CURRENT_MATERIAL, tostring(index)) end
+        rows[index] = row
+    end
+    return nil
+end
+
+--- Skip content that is not installed. Elements is positional, so a skipped row takes the character's own.
+---@param entity EntityHandle
+---@param appearance CCAData Modified in place
+local function skipMissingContent(entity, appearance)
+    local visuals, materials = PresetValidator.GetMissingContent(appearance)
+    for i = #visuals, 1, -1 do
+        CPFPrint(1, "Skipped visual that is not installed: %s", table.remove(appearance.Visuals, visuals[i]))
+    end
+    for _, index in ipairs(materials) do
+        CPFPrint(1, "Skipped material #%d that is not installed: %s", index, appearance.Elements[index].Material)
+        appearance.Elements[index] = currentMaterial(entity, index) or appearance.Elements[index]
+    end
+end
+
 --- Applies preset data (appearance + stats) to a character entity and broadcasts to client
 --- @param charEntity EntityHandle
 --- @param presetData PresetData - Contains CCStats and CCAppearance
 --- @param applyStats boolean? Apply preset CCStats (race/body) to the entity. Photography-only; may break saves.
---- @return nil
-function CCA.ApplyPresetData(charEntity, presetData, applyStats)
+--- @param keepMaterials? integer[] 1-based material rows to keep from the target
+--- @return boolean accepted
+--- @return string? reason
+function CCA.ApplyPresetData(charEntity, presetData, applyStats, keepMaterials)
     CPFPrint(2, "Applying preset data to character %s", VCLoca:GetDisplayName(charEntity))
 
-    if not presetData or not presetData.CCAppearance then
-        CPFWarn(0, "CCA.ApplyPresetData: PresetData is missing CCAppearance")
-        return
-    end
+    if not presetData or not presetData.CCAppearance then return false, "PresetData is missing CCAppearance" end
 
-    local CCA = charEntity.CharacterCreationAppearance
-    if CCA then
-        ---@type table<string, any>
-        local copy = Table.deepcopy(presetData.CCAppearance)
-        ---@type table<any, any>
-        local ccaFields = CCA
-        for k, v in pairs(copy) do
-            -- pcall: writing a missing or protected CCA field can error on userdata.
+    presetData = Table.deepcopy(presetData) --[[@as PresetData]]
+    local appearance = presetData.CCAppearance
+    if keepMaterials then
+        local reason = keepCurrentMaterials(charEntity, appearance, keepMaterials)
+        if reason then return false, reason end
+    end
+    skipMissingContent(charEntity, appearance)
+
+    local target = charEntity.CharacterCreationAppearance
+    if target then
+        ---@type table<any, any>, table<string, any>
+        local targetFields, fields = target, appearance
+        for k, v in pairs(fields) do
+            -- pcall: the server component lacks some preset fields, such as Icon, and raises on write.
             local success, err = pcall(function()
-                ccaFields[k] = v
+                targetFields[k] = v
             end)
-            -- TODO: Add missing fields to CCA somehow?
             if not success then CPFPrint(2, "Failed to set property %s on CCA: %s", k, tostring(err)) end
         end
     end
@@ -218,4 +262,5 @@ function CCA.ApplyPresetData(charEntity, presetData, applyStats)
         })
         CPFPrint(2, "Sent preset data to client for dummy application")
     end
+    return true
 end

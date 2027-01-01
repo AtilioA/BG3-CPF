@@ -246,13 +246,13 @@ local function appendAppearanceWarnings(warnings, appearanceData)
     end
 end
 
-local function appendVisualWarnings(warnings, appearanceData, preset)
+local function appendContentWarnings(warnings, appearanceData)
     if not appearanceData.Visuals or #appearanceData.Visuals == 0 then
         table.insert(warnings, "Missing or empty Visuals array")
-        return
     end
-    local warning = PresetValidator.GetVisualWarning(preset)
-    if warning then table.insert(warnings, warning) end
+    for _, warning in ipairs(PresetValidator.GetMissingContentWarnings(appearanceData)) do
+        table.insert(warnings, warning)
+    end
 end
 
 --- Validates and logs any missing or problematic fields in a preset
@@ -270,7 +270,7 @@ function Preset.GetWarnings(preset)
     local appearanceData = preset.Data.CCAppearance
     appendStatsWarnings(warnings, preset.Data.CCStats)
     appendAppearanceWarnings(warnings, appearanceData)
-    appendVisualWarnings(warnings, appearanceData, preset)
+    appendContentWarnings(warnings, appearanceData)
 
     return warnings
 end

@@ -106,7 +106,7 @@ function ViewMode:Render(parent)
             local compatibilityInfo = ViewModeHelpers.GetCompatibilityInfo(preset)
 
             -- Actions
-            ViewModeHelpers.RenderActions(group, record, compatibilityInfo)
+            ViewModeHelpers.RenderActions(group, record)
 
             -- Display all mods used by the preset
             ViewModeHelpers.RenderModList(group, compatibilityInfo)

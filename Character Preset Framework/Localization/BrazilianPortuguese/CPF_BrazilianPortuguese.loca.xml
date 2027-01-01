@@ -112,7 +112,6 @@
     <content contentuid="h5939b98d351d421bbc40fa1c2663778c6a80" version="1">Incompatibilidade de Tipo Corporal: Preset usa [1], Personagem usa [2].</content>
     <content contentuid="h5ef070cb861841f8b1e3fb40bf9b0d40c915" version="1">Incompatibilidade de Raça: Preset usa [1], Personagem usa [2].</content>
     <content contentuid="h644622bd0418440b9a5d5efb4a5f68221bfe" version="1">Incompatibilidade de Sub-raça: Preset usa [1], Personagem usa [2].</content>
-    <content contentuid="h90e68ecag16b3g452dgad92g7c32c84d9b79" version="1">Alguns detalhes da aparência podem faltar. Visuais não identificados: [1] (primeiro ID: [2]).</content>
     <content contentuid="hb6872618gd903g4729gbf61g7d5fa98a6bb0" version="1">- [1]&lt;br&gt;&lt;br&gt;Aplicar este preset mesmo assim?</content>
     <content contentuid="h30640f00f0584cf8a5062646bb57d5807cgd" version="1">Nenhum</content>
     <content contentuid="h12fc8ad09fc44da381f05bf59ae1f1f4fffb" version="1">Médio</content>
@@ -132,4 +131,10 @@
     <content contentuid="h8475755fafd546cb81b5079210029f09ae76" version="1">Copiar aparência de</content>
     <content contentuid="h3ce17a93b63d4a7699b28338fe20e0a24f7b" version="1">Compatível com: [1]</content>
     <content contentuid="h2032d7ec1473443f81c0d7ff9a012fba7ff2" version="1">[2] de [1]</content>
+    <content contentuid="hbc5703a4ga39fg5eb2gba88gf38d6379fda5" version="1">Visuais ignorados por não estarem instalados: [1].</content>
+    <content contentuid="h25168a2bg661bg5b96ga93ag9cf682e02525" version="1">Materiais ignorados por não estarem instalados: [1]. O personagem mantém os próprios.</content>
+    <content contentuid="h44008cf0g659cg5270ga1e4gc4ab04a5ce22" version="1">Não foi possível ler o material do personagem na posição [1]. Nenhuma alteração foi aplicada.</content>
+    <content contentuid="h5509ee41g04cfg5ee3g82abga811ab99cda9" version="1">Manter materiais do personagem</content>
+    <content contentuid="h86e1a7dag3e4fg5abag9210g6e2cb006860e" version="1">Marque um item do preset para manter o material, a cor e os tons salvos no personagem nessa posição. Se uma tatuagem corporal impedir a confirmação, marque apenas o item correspondente e escolha a tatuagem no espelho.</content>
+    <content contentuid="h1c3c238bgfaa8g5481g8d4eg7f41bb9bf6d9" version="1">Materiais do personagem mantidos nas posições: [1].</content>
 </contentList>
